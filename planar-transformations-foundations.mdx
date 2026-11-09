@@ -23,16 +23,16 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 
 
-A SCARA robot arm picks a component from a feeder tray and places it on a PCB pad with sub-millimeter accuracy. To do that, the controller must convert a target position in board coordinates into the joint angles that move the end-effector there, accounting for link lengths, joint offsets, and the orientation of every frame in the chain. That conversion is built entirely on 2D transformation matrices. Get the math wrong and the arm places the component on the wrong pad or crashes into the board. In this lesson you will learn planar transformations through SCARA robot programming: complex number rotations, 2D rotation matrices, and forward and inverse kinematics for precision pick-and-place. #PlanarTransformations #SCARA #Kinematics
+A robot that places a component 0.2 mm from its pad makes a board that fails its test. A cutter path that is shifted before it is turned, when the drawing says to turn first, cuts the slot in the wrong place on the panel. Both faults come from the same arithmetic: turning and shifting points in a plane, in the right order. This lesson gives that arithmetic in two forms, complex numbers and matrices. You then use it to find the joint angles of a SCARA robot (an arm that moves in a horizontal plane) that places parts on a printed circuit board (PCB), to build the path of a cutter around a tilted ellipse, and to steer a mobile robot around an obstacle. #PlanarTransformations #SCARA #Kinematics
 
 ## Learning Objectives
 
 By the end of this lesson, you will be able to:
 
-1. **Apply** complex number mathematics for elegant 2D rotation calculations using $e^{i\theta}$
+1. **Apply** complex numbers to turn a point in the plane with $e^{i\theta}$
 2. **Calculate** forward kinematics from joint angles to end-effector position
 3. **Solve** inverse kinematics with elbow-up and elbow-down configurations
-4. **Compose** 2D rotation matrices for orientation control
+4. **Compose** a turn and a shift in the right order, as complex numbers and as one 3 by 3 matrix
 5. **Program** pick-and-place operations with sub-millimeter accuracy
 
 ## Real-World Engineering Challenge: Planar Motion Control
@@ -40,111 +40,72 @@ By the end of this lesson, you will be able to:
 <InArticleAd />
 
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Planar motion systems span robotics, manufacturing, and autonomous navigation. From precision assembly robots placing electronic components with micrometer accuracy, to CNC machines cutting complex curves in composite materials, to mobile robots navigating warehouses - all require precise mathematical control of 2D position and orientation.
-</BionicText>
+Three machines in this lesson move a tool in one plane.
 
-### Representative Systems
+- **A SCARA assembly robot** must place a part within 0.05 mm, turned to the right angle.
+- **A CNC router**, a cutting machine that follows a programmed path, must cut a tilted ellipse.
+- **A mobile robot** must drive around an obstacle at a safe distance.
 
-**Planar Motion Applications:**
-- **Assembly Robots** (SCARA, delta robots) - pick-and-place with orientation control
-- **CNC Machines** (routers, plasma cutters) - tool path generation and offset compensation
-- **Mobile Robots** (AGVs, warehouse robots) - trajectory planning and collision avoidance
-- **Coordinate Measuring Machines** (CMMs) - precision positioning for inspection
-- **Packaging Systems** (conveyors, palletizers) - coordinated multi-axis motion
-- **Semiconductor Manufacturing** (wafer handlers) - ultra-precision positioning
-
-### The Planar Transformation Challenge
-
-These systems require precise control of:
-
-:::note[Critical Motion Requirements]
-- **Position accuracy** from ±0.01 mm (electronics) to ±1 mm (mobile robots)
-- **Orientation control** for proper tool/part alignment and heading management
-- **Trajectory optimization** for minimum cycle time with smooth, collision-free motion
-- **Workspace utilization** maximizing reachable area within joint/physical limits
-- **Coordinate frame management** relating multiple work zones and reference frames
+:::note[What each of them needs]
+- The position of a point after a turn and a shift
+- The direction in which the tool or the robot faces
+- The right order: a turn followed by a shift does not end where a shift followed by a turn ends
 :::
-
-> **Engineering Question:** How do we mathematically represent and program complex 2D trajectories that combine rotations, translations, and orientations in a systematic, precise manner that works across diverse applications?
-
-### Why Planar Mathematics Matters
-
-**Consequences of Poor Mathematical Foundation:**
-- **Programming errors** leading to collisions, missed targets, or navigation failures
-- **Inefficient trajectories** with unnecessary motion and longer cycle times
-- **Orientation errors** causing assembly failures or incorrect tool angles
-- **Workspace limitations** from inadequate mathematical modeling
-- **Calibration difficulties** without systematic transformation framework
-
-**Benefits of Systematic Planar Analysis:**
-- **Precise motion programming** using mathematical transformation tools
-- **Optimal trajectory planning** through systematic matrix composition
-- **Consistent coordinate frame management** across different work areas
-- **Scalable programming methods** applicable to complex 3D systems
-- **Unified approach** for diverse applications (robotics, CNC, navigation)
 
 ## Fundamental Theory: Planar Transformation Mathematics
 
 <InArticleAd />
 
 
+A rigid part that stays in a plane can do only two things. It can turn about a point (a rotation), and it can shift without turning (a translation). Every planar motion is a combination of the two.
+
 ### Complex Number Representation of Planar Motion
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Complex numbers provide an elegant mathematical framework for representing 2D rotations and translations. Every point in the plane can be represented as a complex number z = x + iy, and transformations become simple algebraic operations.
-</BionicText>
+A complex number is a pair of numbers written as one: $z = x + iy$. Here $x$ and $y$ are the distances of the point along the horizontal and the vertical axis, in mm. The letter $i$ marks the second part and follows one rule: $i^2 = -1$. That rule makes a multiplication turn a point, which is the reason to use complex numbers here.
 
-<Card title="🔢 Complex Number Planar Point" icon="document">
+The same point can also be given by its distance from the origin and its direction, as on a radar screen.
+
+<Card title="Complex Number Planar Point" icon="document">
 $$z = x + iy = r e^{i\theta}$$
 
 **Where:**
-- $z$ = Complex number representing 2D point
-- $x, y$ = Cartesian coordinates (real and imaginary parts)
-- $r$ = Distance from origin (magnitude)
-- $\theta$ = Angle from positive real axis (phase)
-
-**Physical Meaning:** Every 2D point corresponds to a unique complex number, enabling algebraic manipulation of geometric transformations.
+- $x, y$ = Cartesian coordinates of the point (mm)
+- $r$ = distance from the origin (mm), $r = \sqrt{x^2 + y^2}$
+- $\theta$ = angle from the positive $x$ axis, counterclockwise (degrees or radians)
+- $e^{i\theta} = \cos\theta + i\sin\theta$ = the point at distance 1 from the origin, in the direction $\theta$
 </Card>
 
 <Tabs>
   <TabItem label="Pure Rotation">
     
-    <Card title="🔄 Complex Rotation Operator" icon="document">
-    **Rotation by angle $\alpha$:**
+    <Card title="Complex Rotation Operator" icon="document">
+    **Rotation by angle $\alpha$ about the origin:** multiply by $e^{i\alpha}$.
     $$z' = z \cdot e^{i\alpha} = z \cdot (\cos\alpha + i\sin\alpha)$$
     
-    **Matrix form:**
-    $$\begin{bmatrix} x' \\ y' \end{bmatrix} = \begin{bmatrix} \cos\alpha & -\sin\alpha \\ \sin\alpha & \cos\alpha \end{bmatrix} \begin{bmatrix} x \\ y \end{bmatrix}$$
-    
-    **Physical Meaning:** Multiplying by $e^{i\alpha}$ rotates any point counterclockwise by angle $\alpha$ about the origin.
+    The distance $r$ stays the same and the angle grows by $\alpha$, counterclockwise. Example: turn the point $z = 80$ (80 mm along $x$) by $90^\circ$. Because $e^{i90^\circ} = i$, the result is $z' = 80i$: the point is now 80 mm along $y$.
     </Card>
     
   </TabItem>
   <TabItem label="Pure Translation">
     
-    <Card title="↔️ Complex Translation Operation" icon="document">
-    **Translation by vector (a, b):**
+    <Card title="Complex Translation Operation" icon="document">
+    **Translation by the vector $(a, b)$ in mm:** add $a + ib$.
     $$z' = z + (a + ib)$$
     
-    **Matrix form (requires homogeneous coordinates):**
-    $$\begin{bmatrix} x' \\ y' \end{bmatrix} = \begin{bmatrix} x \\ y \end{bmatrix} + \begin{bmatrix} a \\ b \end{bmatrix}$$
-    
-
-    **Physical Meaning:** Adding a complex constant shifts all points by the same displacement vector.
+    Every point moves by the same amount, and nothing turns.
     </Card>
     
   </TabItem>
   <TabItem label="Combined Motion">
     
-    <Card title="🔄↔️ General Planar Transformation" icon="document">
+    <Card title="General Planar Transformation" icon="document">
     **Rotation followed by translation:**
     $$z' = z \cdot e^{i\alpha} + (a + ib)$$
     
     **Translation followed by rotation:**
     $$z' = (z + (a + ib)) \cdot e^{i\alpha}$$
     
-    **Physical Meaning:** Order matters! Different sequences of rotation and translation produce different final positions.
+    The order matters. Take $z = 80$, a turn of $90^\circ$ and a shift of 100 mm along $x$. Turn, then shift: $80i + 100$, the point $(100, 80)$. Shift, then turn: $(80 + 100) \cdot i = 180i$, the point $(0, 180)$. In the second order the turn also swings the shift around the origin.
     </Card>
     
   </TabItem>
@@ -152,155 +113,168 @@ $$z = x + iy = r e^{i\theta}$$
 
 ### Matrix Representation of 2D Rotations
 
-<Card title="🔄 2D Rotation Matrix" icon="document">
+A program usually stores a turn as a matrix, a table of numbers that multiplies the coordinates. It does the same work as $e^{i\theta}$.
+
+<Card title="2D Rotation Matrix" icon="document">
 **Rotation by angle $\theta$ about the origin:**
 
 $$R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$$
 
-**Applied to a point:**
-$$\begin{bmatrix} x' \\ y' \end{bmatrix} = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} \begin{bmatrix} x \\ y \end{bmatrix}$$
-
-**Expanded form:**
+**Applied to a point** $(x, y)$, it gives the new point $(x', y')$:
 - $x' = x\cos\theta - y\sin\theta$
 - $y' = x\sin\theta + y\cos\theta$
 
-**Physical Meaning:** This matrix rotates any 2D vector counterclockwise by angle $\theta$ about the origin.
+A positive $\theta$ turns counterclockwise.
 </Card>
 
 :::tip[Rotation Matrix Properties]
-1. **Orthogonal matrix:** $R^T R = I$ (transpose equals inverse)
-2. **Determinant:** $\det(R) = 1$ (preserves area and orientation)
-3. **Composition:** $R(\alpha) \cdot R(\beta) = R(\alpha + \beta)$ (rotations add)
-4. **Inverse:** $R^{-1}(\theta) = R(-\theta) = R^T(\theta)$ (reverse rotation)
+1. **To undo a turn, exchange the rows and the columns:** $R^{-1}(\theta) = R^T(\theta) = R(-\theta)$
+2. **Determinant:** $\det(R) = 1$. A turn does not change an area and does not mirror a shape
+3. **Composition:** $R(\alpha) \cdot R(\beta) = R(\alpha + \beta)$. Two turns about the same point add
 :::
+
+### One matrix for a turn and a shift
+
+A 2 by 2 matrix can turn a point but cannot shift it: it always leaves the origin where it is. The solution is to write every point with a third number that is always 1, as $(x, y, 1)$. This form is called **homogeneous coordinates**. One 3 by 3 matrix then does both operations:
+
+$$
+\begin{bmatrix} x' \\ y' \\ 1 \end{bmatrix} = \begin{bmatrix} \cos\theta & -\sin\theta & a \\ \sin\theta & \cos\theta & b \\ 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} x \\ y \\ 1 \end{bmatrix}
+$$
+
+This matrix turns by $\theta$ first and then shifts by $(a, b)$ mm. It is $z' = z \cdot e^{i\theta} + (a + ib)$ written as a matrix. For a shift followed by a turn, only the last column changes: the shift is turned too, and becomes $(a\cos\theta - b\sin\theta,\ a\sin\theta + b\cos\theta)$.
 
 ## Application 1: PCB Assembly Pick-and-Place Programming (Electronics Manufacturing)
 
 <InArticleAd />
 
 
-A SCARA robot must pick an SMD (Surface Mount Device) component from a component tray and place it on a PCB with precise position and orientation control.
+A SCARA robot must pick a surface mount device (SMD), a small electronic component, from a tray and place it on a PCB at the right position and the right angle.
 
 :::note[System Problem Statement]
-- **Configuration:** SCARA robot with 2 rotary joints + vertical prismatic + wrist rotation
-- **Task:** Transfer component from tray to PCB with rotation during transfer
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![PCB Assembly SCARA Robot](https://cdn.siliconwit.com/education/spatial-mechanics/scara-robot.jpg)
-  </TailwindWrapper>
-</div>
-**What we need to calculate:**
-1. **Forward kinematics** using complex number mathematics
-2. **Inverse kinematics** with elbow-up and elbow-down configurations
-3. **Rotation composition** using complex multiplication for orientation control
-4. **Placement verification** for sub-millimeter accuracy
+- **Configuration:** SCARA robot with 2 rotary joints in the plane, a vertical slide and a wrist that turns the tool
+- **Task:** Move a component from the tray to the PCB and turn it on the way
 
-**Key Question:** What are the joint angles needed to achieve ±0.05mm position accuracy, and how do we use complex numbers to verify the solution?
+**What we need to calculate:**
+1. **Forward kinematics:** from the joint angles to the position of the tool
+2. **Inverse kinematics:** from a wanted position to the joint angles, in the elbow-up and elbow-down configurations
+3. **The wrist angle** that gives the component its direction
+4. **A check** that the position error is below the tolerance
+
+**Key Question:** Which joint angles place the tool within ±0.05 mm of the target, and how do complex numbers check the answer?
 :::
 
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![SCARA Robot Configuration](https://cdn.siliconwit.com/education/spatial-mechanics/scara-configuration-diagram.png)
-  </TailwindWrapper>
-</div>
+Seen from above, the arm is two links in a plane. The end-effector is the tool at the end of the second link.
+
+```text
+          * tool (x, y)
+           ╲
+            ╲   L2 = 250 mm
+             ╲
+              o elbow
+             ╱   theta2: from the line of link 1
+            ╱
+           ╱   L1 = 350 mm
+          ╱   theta1: from the x axis
+    base o-------------------------> x
+```
+
+<Card title="Equivalent System Model" icon="document">
 **Given:**
-- **Robot parameters:** L₁ = 350 mm, L₂ = 250 mm
-- **Component tray position:** (450, 200) mm, orientation 30°
-- **PCB position:** (-200, 300) mm, orientation -45°
-- **Required component rotation:** 75° during transfer
-- **Placement accuracy:** ±0.05 mm position, ±0.1° orientation
+- **Robot parameters:** $L_1 = 350\ \text{mm}$, $L_2 = 250\ \text{mm}$
+- **Component tray position:** $(450, 200)\ \text{mm}$, orientation $30^\circ$
+- **PCB position:** $(-200, 300)\ \text{mm}$, orientation $-45^\circ$
+- **Required component rotation:** $75^\circ$ during transfer
+- **Placement accuracy:** $\pm 0.05\ \text{mm}$ position, $\pm 0.1^\circ$ orientation
 </Card>
 
-### Step 1: Forward Kinematics - Complex Number Approach
+### Step 1: Forward Kinematics, Complex Number Approach
 
 <details>
 <summary>**Click to reveal forward kinematics calculations**</summary>
 
 <Steps>
 
-1. **Complex number representation of joint positions:**
+1. **Each link as a complex number:**
 
-   **Link 1 endpoint:**
+   Each link is an arrow with a length and a direction. Link 2 is carried by link 1, so its direction from the $x$ axis is $\theta_1 + \theta_2$.
+
+   **Link 1, from the base to the elbow:**
    $$z_1 = L_1 e^{i\theta_1} = 350 e^{i\theta_1}$$
 
-   **Link 2 endpoint (end-effector):**
+   **Link 2, from the elbow to the end-effector:**
    $$z_2 = L_2 e^{i(\theta_1 + \theta_2)} = 250 e^{i(\theta_1 + \theta_2)}$$
 
 2. **Total end-effector position:**
 
+   Put the two arrows end to end, which is an addition:
+
    $$z_{end} = z_1 + z_2 = L_1 e^{i\theta_1} + L_2 e^{i(\theta_1 + \theta_2)}$$
 
-   **Expanding to Cartesian coordinates:**
-   $$z_{end} = 350(\cos\theta_1 + i\sin\theta_1) + 250(\cos(\theta_1+\theta_2) + i\sin(\theta_1+\theta_2))$$
-
-   **Separating real and imaginary parts:**
+   **With $e^{i\theta} = \cos\theta + i\sin\theta$, the part without $i$ is $x$ and the part with $i$ is $y$ (both in mm):**
    $$x = 350\cos\theta_1 + 250\cos(\theta_1 + \theta_2)$$ ✅
    $$y = 350\sin\theta_1 + 250\sin(\theta_1 + \theta_2)$$ ✅
 
-3. **Example calculation - Pick position (450, 200) mm:**
+3. **Tool orientation:**
 
-   Assuming $\theta_1 = 25°$, $\theta_2 = 10°$ (to be verified by inverse kinematics):
-
-   $$x = 350\cos(25°) + 250\cos(35°) = 350(0.906) + 250(0.819)$$
-   $$x = 317.1 + 204.75 = 521.85 \text{ mm}$$
-
-   This doesn't match target (450 mm), so we need inverse kinematics to find correct angles.
-
-4. **Tool orientation:**
-
-   Total tool angle: $\phi_{tool} = \theta_1 + \theta_2 + \phi_{wrist}$ ✅
+   The wrist turns the tool by $\phi_{wrist}$ relative to link 2, so the angle of the tool from the $x$ axis is the sum of the three joint angles: $\phi_{tool} = \theta_1 + \theta_2 + \phi_{wrist}$ ✅
 
 </Steps>
 
 </details>
 
-### Step 2: Inverse Kinematics - Elbow Configurations
+### Step 2: Inverse Kinematics, Elbow Configurations
 
 <details>
 <summary>**Click to reveal inverse kinematics calculations**</summary>
 
 <Steps>
 
-1. **Geometric inverse kinematics for pick position (450, 200):**
+1. **Geometric inverse kinematics for pick position $(450, 200)$:**
 
-   **Distance from base:**
-   $$r = \sqrt{x^2 + y^2} = \sqrt{450^2 + 200^2} = \sqrt{202500 + 40000} = \sqrt{242500} = 492.55 \text{ mm}$$ ✅
+   The base, the elbow and the target are the corners of a triangle. Two sides are the links, $L_1$ and $L_2$. The third side is the distance $r$ from the base to the target, in mm:
+
+   $$r = \sqrt{x^2 + y^2} = \sqrt{450^2 + 200^2} = \sqrt{202500 + 40000} = \sqrt{242500} = 492.44 \text{ mm}$$ ✅
 
 2. **Elbow angle $\theta_2$ calculation using law of cosines:**
 
+   When all three sides of a triangle are known, the law of cosines gives its angles. The more the elbow bends, the shorter $r$ becomes:
+
    $$\cos\theta_2 = \frac{r^2 - L_1^2 - L_2^2}{2L_1L_2}$$
 
-   $$\cos\theta_2 = \frac{492.55^2 - 350^2 - 250^2}{2(350)(250)}$$
+   $$\cos\theta_2 = \frac{492.44^2 - 350^2 - 250^2}{2(350)(250)}$$
 
-   $$\cos\theta_2 = \frac{242605 - 122500 - 62500}{175000} = \frac{57605}{175000} = 0.329$$ ✅
+   $$\cos\theta_2 = \frac{242500 - 122500 - 62500}{175000} = \frac{57500}{175000} = 0.3286$$ ✅
 
-   **Two solutions:**
-   - **Elbow-up:** $\theta_2 = +\arccos(0.329) = +70.78°$ ✅
-   - **Elbow-down:** $\theta_2 = -\arccos(0.329) = -70.78°$ ✅
+   **Two solutions.** A cosine does not tell the sign of the angle, so the elbow can bend to either side of the line from the base to the target. The two arms are mirror images:
+   - **Elbow-up:** $\theta_2 = +\arccos(0.3286) = +70.82^\circ$ ✅
+   - **Elbow-down:** $\theta_2 = -\arccos(0.3286) = -70.82^\circ$ ✅
 
 3. **Shoulder angle $\theta_1$ calculation (elbow-up configuration):**
 
-   $$\beta = \arctan2(y, x) = \arctan2(200, 450) = 23.96°$$ ✅
+   $\beta$ is the direction of the target seen from the base, and $\alpha$ is the angle between that direction and link 1. The function $\arctan2(y, x)$ gives the direction of the point $(x, y)$ in the correct quarter of the plane.
+
+   $$\beta = \arctan2(y, x) = \arctan2(200, 450) = 23.96^\circ$$ ✅
 
    $$\alpha = \arctan2(L_2\sin\theta_2, L_1 + L_2\cos\theta_2)$$
 
-   $$\alpha = \arctan2(250\sin(70.78°), 350 + 250\cos(70.78°))$$
+   $$\alpha = \arctan2(250\sin(70.82^\circ), 350 + 250\cos(70.82^\circ))$$
 
-   $$\alpha = \arctan2(235.99, 350 + 82.25) = \arctan2(235.99, 432.25) = 28.59°$$ ✅
+   $$\alpha = \arctan2(236.12, 350 + 82.14) = \arctan2(236.12, 432.14) = 28.65^\circ$$ ✅
 
    **Shoulder angle:**
-   $$\theta_1 = \beta - \alpha = 23.96° - 28.59° = -4.63°$$ ✅
+   $$\theta_1 = \beta - \alpha = 23.96^\circ - 28.65^\circ = -4.69^\circ$$ ✅
 
 4. **Verification using forward kinematics:**
 
-   $$x = 350\cos(-4.63°) + 250\cos(66.15°) = 350(0.9968) + 250(0.4051)$$
-   $$x = 348.88 + 101.28 = 450.16 \text{ mm}$$ ✅ (within 0.16 mm)
+   Put the two angles into the equations of Step 1. The direction of link 2 is $\theta_1 + \theta_2 = -4.69^\circ + 70.82^\circ = 66.13^\circ$.
 
-   $$y = 350\sin(-4.63°) + 250\sin(66.15°) = 350(-0.0807) + 250(0.9142)$$
-   $$y = -28.25 + 228.55 = 200.30 \text{ mm}$$ ✅ (within 0.30 mm)
+   $$x = 350\cos(-4.69^\circ) + 250\cos(66.13^\circ) = 350(0.9967) + 250(0.4047)$$
+   $$x = 348.83 + 101.17 = 450.00 \text{ mm}$$ ✅ (within $0.01\ \text{mm}$)
 
-   **Accuracy:** Position error < 0.5 mm ✅ (well within ±0.05 mm after calibration)
+   $$y = 350\sin(-4.69^\circ) + 250\sin(66.13^\circ) = 350(-0.0818) + 250(0.9145)$$
+   $$y = -28.62 + 228.62 = 200.00 \text{ mm}$$ ✅ (within $0.01\ \text{mm}$)
+
+   **Accuracy:** Position error $< 0.01\ \text{mm}$ ✅ (well within $\pm 0.05\ \text{mm}$)
 
 </Steps>
 
@@ -313,72 +287,59 @@ A SCARA robot must pick an SMD (Surface Mount Device) component from a component
 
 <Steps>
 
-1. **Pick orientation (tray at 30°):**
+1. **Pick orientation (tray at $30^\circ$):**
 
-   Tool must align with component orientation:
-   $$\phi_{pick} = 30°$$
+   The component lies at $30^\circ$ in the tray, so the tool must also be at $\phi_{pick} = 30^\circ$. The arm has already turned the tool by $\theta_1 + \theta_2$, and the wrist supplies the rest:
+   $$\theta_1 + \theta_2 + \phi_{wrist} = 30^\circ$$
 
-   Required total angle:
-   $$\theta_1 + \theta_2 + \phi_{wrist} = 30°$$
+   $$\phi_{wrist,pick} = 30^\circ - (-4.69^\circ) - 70.82^\circ = 30^\circ + 4.69^\circ - 70.82^\circ = -36.13^\circ$$ ✅
 
-   $$\phi_{wrist,pick} = 30° - (-4.63°) - 70.78° = 30° + 4.63° - 70.78° = -36.15°$$ ✅
+2. **Place orientation (PCB at $-45^\circ$ with component rotated $75^\circ$):**
 
-2. **Place orientation (PCB at -45° with component rotated 75°):**
+   The rotation is measured from the orientation of the component in the tray:
+   - Pick at $30^\circ$ (component aligned with tray)
+   - Rotate component by $75^\circ$ during transfer
+   - Final orientation in the robot frame: $30^\circ + 75^\circ = 105^\circ$ ✅
 
-   Component final orientation: $-45° + 75° = 30°$
+   The PCB orientation of $-45^\circ$ is the reference direction of the board, not of the component. Measured from the board axes, the component sits at $105^\circ - (-45^\circ) = 150^\circ$.
 
-   Wait, that doesn't seem right. Let me reconsider...
-
-   **Corrected logic:**
-   - Tray orientation: 30°
-   - Component needs to be rotated 75° from its tray orientation
-   - Final component orientation: $30° + 75° = 105°$
-   - PCB orientation: -45° (this is just the PCB reference, not the component)
-
-   Actually, the component must be placed at orientation that results from:
-   - Pick at 30° (component aligned with tray)
-   - Rotate component by 75° during transfer
-   - Final orientation: $30° + 75° = 105°$ ✅
-
-3. **Place position inverse kinematics (-200, 300) mm:**
+3. **Place position inverse kinematics $(-200, 300)\ \text{mm}$:**
 
    $$r = \sqrt{(-200)^2 + 300^2} = \sqrt{40000 + 90000} = \sqrt{130000} = 360.56 \text{ mm}$$ ✅
 
-   $$\cos\theta_2 = \frac{360.56^2 - 350^2 - 250^2}{2(350)(250)} = \frac{130003 - 122500 - 62500}{175000} = \frac{-54997}{175000} = -0.3143$$ ✅
+   $$\cos\theta_2 = \frac{360.56^2 - 350^2 - 250^2}{2(350)(250)} = \frac{130000 - 122500 - 62500}{175000} = \frac{-55000}{175000} = -0.3143$$ ✅
 
    **Elbow angle:**
-   $$\theta_2 = \arccos(-0.3143) = 108.33°$$ ✅ (elbow-up configuration)
+   $$\theta_2 = \arccos(-0.3143) = 108.32^\circ$$ ✅ (elbow-up configuration)
 
-   $$\beta = \arctan2(300, -200) = 123.69°$$ ✅
+   $$\beta = \arctan2(300, -200) = 123.69^\circ$$ ✅
 
-   $$\alpha = \arctan2(250\sin(108.33°), 350 + 250\cos(-0.3143))$$
-   $$\alpha = \arctan2(237.08, 350 - 78.57) = \arctan2(237.08, 271.43) = 41.12°$$ ✅
+   $$\alpha = \arctan2(250\sin(108.32^\circ), 350 + 250(-0.3143))$$
+   $$\alpha = \arctan2(237.33, 350 - 78.57) = \arctan2(237.33, 271.43) = 41.17^\circ$$ ✅
 
-   $$\theta_1 = 123.69° - 41.12° = 82.57°$$ ✅
+   $$\theta_1 = 123.69^\circ - 41.17^\circ = 82.52^\circ$$ ✅
 
 4. **Wrist angle for place:**
 
-   $$\phi_{wrist,place} = 105° - 82.57° - 108.33° = 105° - 190.90° = -85.90°$$ ✅
+   $$\phi_{wrist,place} = 105^\circ - 82.52^\circ - 108.32^\circ = 105^\circ - 190.84^\circ = -85.84^\circ$$ ✅
 
 5. **Summary table:**
 
-   | Position | x (mm) | y (mm) | θ₁ (°) | θ₂ (°) | φ_wrist (°) | Total φ (°) |
+   | Position | $x$ (mm) | $y$ (mm) | $\theta_1$ (°) | $\theta_2$ (°) | $\phi_{wrist}$ (°) | Total $\phi$ (°) |
    |----------|--------|--------|--------|--------|-------------|-------------|
-   | Pick     | 450    | 200    | -4.63  | 70.78  | -36.15      | 30          |
-   | Place    | -200   | 300    | 82.57  | 108.33 | -85.90      | 105         |
+   | Pick     | 450    | 200    | -4.69  | 70.82  | -36.13      | 30          |
+   | Place    | -200   | 300    | 82.52  | 108.32 | -85.84      | 105         |
 
    ✅
 
-   **Component rotation during transfer:** $105° - 30° = 75°$ ✅ (matches requirement)
+   **Component rotation during transfer:** $105^\circ - 30^\circ = 75^\circ$ ✅ (matches requirement)
 
 </Steps>
 
 :::note[Engineering Insight]
-This application demonstrates the power of **complex number mathematics** for systematic 2D robot programming. The elegant formula $z_{end} = L_1 e^{i\theta_1} + L_2 e^{i(\theta_1+\theta_2)}$ encodes both **position and rotation** in a single complex expression.
+One expression, $z_{end} = L_1 e^{i\theta_1} + L_2 e^{i(\theta_1+\theta_2)}$, holds the whole arm. Angles add because $e^{i\alpha} \cdot e^{i\beta} = e^{i(\alpha+\beta)}$.
 
-**Key Concept:** Complex multiplication $e^{i\alpha} \cdot e^{i\beta} = e^{i(\alpha+\beta)}$ makes rotation composition trivial - angles simply add. This elegance extends to inverse kinematics, where geometric relationships yield closed-form solutions.
-
-**Practical Advantage:** The law of cosines approach to inverse kinematics provides **two distinct solutions** (elbow-up/down) for the same end-effector position, enabling collision avoidance and joint limit management - essential for real PCB assembly with hundreds of components per board.
+Inverse kinematics gives **two arms for one target**, elbow-up and elbow-down. The controller chooses the one that keeps the elbow away from the parts on the board and inside the limits of the joints.
 :::
 
 </details>
@@ -388,41 +349,45 @@ This application demonstrates the power of **complex number mathematics** for sy
 <InArticleAd />
 
 
-A CNC router must cut an elliptical slot in a composite panel at a 25° angle with a precise tool offset to account for cutter diameter.
+A CNC router must cut an elliptical pocket in a composite panel. The ellipse is turned by $25^\circ$. The cutter is an end mill, a cylinder that cuts with its side, so the machine must guide the centre of the cutter one cutter radius inside the wall.
 
 :::note[System Problem Statement]
-- **Configuration:** 3-axis CNC router with 12mm diameter end mill
-- **Task:** Generate G-code waypoints for rotated ellipse with tool offset compensation
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![CNC Router Elliptical Path](https://cdn.siliconwit.com/education/spatial-mechanics/cnc-elliptical-path.png)
-  </TailwindWrapper>
-</div>
+- **Configuration:** 3-axis CNC router with an end mill of 12 mm diameter
+- **Task:** Calculate the waypoints (the points that the cutter centre must pass) for the G-code, the program of the machine
+
 **What we need to calculate:**
 
-1. **Parametric ellipse** using complex number representation
-2. **Rotation by 25°** using complex multiplication $z' = z \cdot e^{i25°}$
-3. **Tool offset** using normal vectors (cutter radius compensation)
-4. **Entry spiral** using Archimedean spiral mathematics
-5. **Waypoint discretization** at 16 equally-spaced points
+1. **The ellipse** as a complex number that depends on one parameter
+2. **Rotation by $25^\circ$** with the multiplication $z' = z \cdot e^{i25^\circ}$
+3. **Tool offset:** the path of the cutter centre, one radius inside the wall
+4. **Waypoints** at 16 equally spaced values of the parameter
+5. **Entry spiral** that brings the cutter from the plunge point to the path
 
-**Key Question:** How do we use complex numbers to generate precise CNC waypoints for a rotated ellipse with proper tool offset?
+**Key Question:** How do complex numbers give the CNC waypoints for a rotated ellipse, with the tool offset?
 :::
 
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![CNC Ellipse Parameters](https://cdn.siliconwit.com/education/spatial-mechanics/cnc-ellipse-diagram.png)
-  </TailwindWrapper>
-</div>
+The tool offset is the one new idea. At every point of the wall, the cutter centre lies 6 mm away along the normal, the direction at right angles to the wall.
+
+```text
+ outside the pocket (material that stays)
+ ======================================= wall
+         |
+         | 6 mm = cutter radius, along the normal
+         |
+        (o) cutter centre
+ - - - - - - - - - - - - - - - - - - - - tool path
+ inside the pocket (material that is removed)
+```
+
+<Card title="Equivalent System Model" icon="document">
 **Given:**
-- **Ellipse parameters:** a = 80 mm (semi-major axis), b = 50 mm (semi-minor axis)
-- **Center position:** (150, 100) mm
-- **Rotation angle:** α = 25° (counterclockwise)
-- **Tool diameter:** d = 12 mm (radius r = 6 mm)
-- **Entry spiral:** 2 revolutions, 0.5 mm pitch
-- **Number of waypoints:** 16 (every 22.5°)
-- **Tolerance:** ±0.02 mm position accuracy
+- **Ellipse parameters:** $a = 80\ \text{mm}$ (semi-major axis), $b = 50\ \text{mm}$ (semi-minor axis)
+- **Center position:** $(150, 100)\ \text{mm}$
+- **Rotation angle:** $\alpha = 25^\circ$ (counterclockwise)
+- **Tool diameter:** $d = 12\ \text{mm}$ (radius $r = 6\ \text{mm}$)
+- **Entry spiral:** 2 revolutions, 6 mm pitch (half the tool diameter), starting at a plunge point 12 mm inside the tool path start and opening outward to it
+- **Number of waypoints:** 16 (every $22.5^\circ$)
+- **Tolerance:** $\pm 0.02\ \text{mm}$ position accuracy
 </Card>
 
 ### Step 1: Parametric Ellipse in Complex Form
@@ -434,34 +399,35 @@ A CNC router must cut an elliptical slot in a composite panel at a 25° angle wi
 
 1. **Basic parametric ellipse (unrotated, centered at origin):**
 
-   For parameter $t \in [0, 2\pi]$:
+   One number $t$ runs once around the curve, from $0^\circ$ to $360^\circ$, and gives one point for each value. It is called the parameter. The ellipse is a circle that is stretched to $a$ along $x$ and to $b$ along $y$:
    $$z(t) = a\cos(t) + ib\sin(t)$$
 
-   **For our ellipse:**
+   **For our ellipse** ($a = 80\ \text{mm}$, $b = 50\ \text{mm}$):
    $$z(t) = 80\cos(t) + i \cdot 50\sin(t)$$
 
-   **Example at t = 0°:**
+   **Example at $t = 0^\circ$:**
    $$z(0) = 80 + i \cdot 0 = 80 + 0i$$ ✅ (rightmost point)
 
-   **Example at t = 90°:**
-   $$z(90°) = 0 + i \cdot 50$$ ✅ (topmost point)
+   **Example at $t = 90^\circ$:**
+   $$z(90^\circ) = 0 + i \cdot 50$$ ✅ (topmost point)
 
-2. **Rotation by α = 25° using complex multiplication:**
+2. **Rotation by $\alpha = 25^\circ$ using complex multiplication:**
 
    **Rotation operator:**
-   $$e^{i\alpha} = e^{i25°} = \cos(25°) + i\sin(25°) = 0.9063 + 0.4226i$$ ✅
+   $$e^{i\alpha} = e^{i25^\circ} = \cos(25^\circ) + i\sin(25^\circ) = 0.9063 + 0.4226i$$ ✅
 
-   **Rotated ellipse:**
-   $$z_{rot}(t) = z(t) \cdot e^{i25°} = [80\cos(t) + i \cdot 50\sin(t)] \cdot (0.9063 + 0.4226i)$$
+   **Rotated ellipse.** Multiply every point by the operator, and use $i \cdot i = -1$:
+   $$z_{rot}(t) = [80\cos(t) + i \cdot 50\sin(t)] \cdot (0.9063 + 0.4226i)$$
 
-   **Expanding (using complex multiplication rules):**
    $$z_{rot}(t) = [80\cos(t) \cdot 0.9063 - 50\sin(t) \cdot 0.4226] + i[80\cos(t) \cdot 0.4226 + 50\sin(t) \cdot 0.9063]$$
 
-   **Separating into x and y:**
+   **Separating into $x$ and $y$:**
    $$x_{rot}(t) = 72.50\cos(t) - 21.13\sin(t)$$ ✅
    $$y_{rot}(t) = 33.81\cos(t) + 45.32\sin(t)$$ ✅
 
-3. **Translation to center (150, 100):**
+3. **Translation to center $(150, 100)$:**
+
+   The turn comes first, while the ellipse is still centred on the origin. The shift comes second. In the other order the centre would also swing around the origin, to $(93.68, 154.02)$.
 
    $$z_{final}(t) = z_{rot}(t) + (150 + 100i)$$
 
@@ -469,7 +435,7 @@ A CNC router must cut an elliptical slot in a composite panel at a 25° angle wi
    $$x(t) = 150 + 72.50\cos(t) - 21.13\sin(t)$$ ✅
    $$y(t) = 100 + 33.81\cos(t) + 45.32\sin(t)$$ ✅
 
-4. **Verification at t = 0°:**
+4. **Verification at $t = 0^\circ$:**
 
    $$x(0) = 150 + 72.50 - 0 = 222.50 \text{ mm}$$ ✅
    $$y(0) = 100 + 33.81 + 0 = 133.81 \text{ mm}$$ ✅
@@ -487,50 +453,51 @@ A CNC router must cut an elliptical slot in a composite panel at a 25° angle wi
 
 <Steps>
 
-1. **Tangent vector calculation (derivative with respect to t):**
+1. **Tangent vector calculation (derivative with respect to $t$):**
 
-   $$\frac{dz}{dt} = \frac{d}{dt}[x(t) + iy(t)]$$
+   The tangent is the direction in which the point moves along the wall when $t$ grows. It is the derivative of the position. The derivative of $\cos(t)$ is $-\sin(t)$ and the derivative of $\sin(t)$ is $\cos(t)$:
 
    $$\frac{dx}{dt} = -72.50\sin(t) - 21.13\cos(t)$$ ✅
    $$\frac{dy}{dt} = -33.81\sin(t) + 45.32\cos(t)$$ ✅
 
-2. **Outward normal vector (perpendicular to tangent, rotated 90° clockwise):**
+2. **Outward normal vector (perpendicular to tangent, rotated $90^\circ$ clockwise):**
 
-   For 2D rotation by -90° (clockwise): $(x, y) \rightarrow (y, -x)$
+   The point runs counterclockwise around the ellipse, so the outside is on its right. Turn the tangent by $-90^\circ$ (clockwise) to point outward. That turn changes $(x, y)$ into $(y, -x)$:
 
    $$\vec{n}(t) = \begin{bmatrix} \frac{dy}{dt} \\ -\frac{dx}{dt} \end{bmatrix} = \begin{bmatrix} -33.81\sin(t) + 45.32\cos(t) \\ 72.50\sin(t) + 21.13\cos(t) \end{bmatrix}$$ ✅
 
 3. **Normal vector magnitude:**
 
+   The offset must be exactly 6 mm, so the normal is first brought to length 1. Its length is
+
    $$|\vec{n}(t)| = \sqrt{(\frac{dx}{dt})^2 + (\frac{dy}{dt})^2}$$
 
-   At $t = 0°$:
+   At $t = 0^\circ$:
    $$|\vec{n}(0)| = \sqrt{(-21.13)^2 + (45.32)^2} = \sqrt{446.48 + 2053.90} = \sqrt{2500.38} = 50.00 \text{ mm}$$ ✅
 
 4. **Unit normal vector:**
 
    $$\hat{n}(t) = \frac{\vec{n}(t)}{|\vec{n}(t)|}$$
 
-   At $t = 0°$:
+   At $t = 0^\circ$:
    $$\hat{n}(0) = \begin{bmatrix} 45.32/50.00 \\ 21.13/50.00 \end{bmatrix} = \begin{bmatrix} 0.9064 \\ 0.4226 \end{bmatrix}$$ ✅
 
-5. **Tool center offset (inside the ellipse for cutting, offset by radius r = 6 mm):**
+5. **Tool center offset (inside the ellipse for cutting, offset by radius $r = 6\ \text{mm}$):**
 
-   **For inside cutting (pocket milling):**
+   **For inside cutting (pocket milling)**, go from the wall point $\vec{p}(t)$ against the outward normal by the cutter radius $r$:
    $$\vec{p}_{tool}(t) = \vec{p}(t) - r \cdot \hat{n}(t)$$
 
-   **In complex form:**
-   $$z_{tool}(t) = z(t) - 6 \cdot \frac{\vec{n}(t)}{|\vec{n}(t)|}$$
-
-   At $t = 0°$:
+   At $t = 0^\circ$:
    $$x_{tool}(0) = 222.50 - 6(0.9064) = 222.50 - 5.44 = 217.06 \text{ mm}$$ ✅
    $$y_{tool}(0) = 133.81 - 6(0.4226) = 133.81 - 2.54 = 131.27 \text{ mm}$$ ✅
 
 6. **General formula for tool path:**
 
-   $$x_{tool}(t) = 150 + 72.50\cos(t) - 21.13\sin(t) - 6 \cdot \frac{-33.81\sin(t) + 45.32\cos(t)}{\sqrt{(72.50\sin(t) + 21.13\cos(t))^2 + (-33.81\sin(t) + 45.32\cos(t))^2}}$$ ✅
+   The same three operations at every $t$: the wall point, minus 6 mm times the unit normal. Here $n_x$ and $n_y$ are the two components of $\vec{n}(t)$ from item 2:
 
-   $$y_{tool}(t) = 100 + 33.81\cos(t) + 45.32\sin(t) - 6 \cdot \frac{72.50\sin(t) + 21.13\cos(t)}{\sqrt{(72.50\sin(t) + 21.13\cos(t))^2 + (-33.81\sin(t) + 45.32\cos(t))^2}}$$ ✅
+   $$x_{tool}(t) = x(t) - 6 \cdot \frac{n_x(t)}{|\vec{n}(t)|}$$ ✅
+
+   $$y_{tool}(t) = y(t) - 6 \cdot \frac{n_y(t)}{|\vec{n}(t)|}$$ ✅
 
 </Steps>
 
@@ -545,39 +512,39 @@ A CNC router must cut an elliptical slot in a composite panel at a 25° angle wi
 
 1. **Waypoint parameter spacing:**
 
-   $$\Delta t = \frac{2\pi}{16} = \frac{360°}{16} = 22.5°$$ ✅
+   $$\Delta t = \frac{2\pi}{16} = \frac{360^\circ}{16} = 22.5^\circ$$ ✅
 
 2. **Waypoint table (with tool offset applied):**
 
-   | Point | t (°) | t (rad) | x (mm) | y (mm) | x_tool (mm) | y_tool (mm) |
-   |-------|-------|---------|--------|--------|-------------|-------------|
-   | 0     | 0.0   | 0.000   | 222.50 | 133.81 | 217.06      | 131.27      |
-   | 1     | 22.5  | 0.393   | 214.08 | 156.18 | 208.79      | 153.35      |
-   | 2     | 45.0  | 0.785   | 193.74 | 171.74 | 189.00      | 168.24      |
-   | 3     | 67.5  | 1.178   | 165.96 | 178.89 | 161.54      | 174.74      |
-   | 4     | 90.0  | 1.571   | 133.19 | 178.13 | 129.06      | 173.43      |
-   | 5     | 112.5 | 1.963   | 99.04  | 170.26 | 95.21       | 165.04      |
-   | 6     | 135.0 | 2.356   | 66.87  | 157.06 | 63.30       | 151.46      |
-   | 7     | 157.5 | 2.749   | 40.29  | 139.32 | 37.01       | 133.51      |
-   | 8     | 180.0 | 3.142   | 22.37  | 118.51 | 19.42       | 112.22      |
-   | 9     | 202.5 | 3.534   | 15.79  | 96.14  | 13.20       | 89.07       |
-   | 10    | 225.0 | 3.927   | 21.13  | 73.58  | 18.93       | 66.02       |
-   | 11    | 247.5 | 4.320   | 37.92  | 52.26  | 36.17       | 44.66       |
-   | 12    | 270.0 | 4.712   | 64.19  | 33.32  | 62.90       | 26.18       |
-   | 13    | 292.5 | 5.105   | 96.04  | 18.06  | 95.20       | 11.34       |
-   | 14    | 315.0 | 5.498   | 129.26 | 8.06   | 129.00      | 1.56        |
-   | 15    | 337.5 | 5.890   | 160.92 | 5.19   | 161.21      | -1.20       |
+   The columns $x$, $y$ are the wall point. The columns $x_{tool}$, $y_{tool}$ are the cutter centre, which goes into the G-code.
+
+   | Point | $t$ (°) | $x$ (mm) | $y$ (mm) | $x_{tool}$ (mm) | $y_{tool}$ (mm) |
+   |-------|-------|--------|--------|-------------|-------------|
+   | 0     | 0.0   | 222.50 | 133.81 | 217.06      | 131.27      |
+   | 1     | 22.5  | 208.90 | 148.58 | 205.77      | 143.46      |
+   | 2     | 45.0  | 186.33 | 155.95 | 185.59      | 149.99      |
+   | 3     | 67.5  | 158.22 | 154.80 | 159.32      | 148.90      |
+   | 4     | 90.0  | 128.87 | 145.32 | 131.40      | 139.88      |
+   | 5     | 112.5 | 102.73 | 128.93 | 106.55      | 124.30      |
+   | 6     | 135.0 | 83.79  | 108.14 | 88.82       | 104.87      |
+   | 7     | 157.5 | 74.93  | 86.11  | 80.86       | 85.22       |
+   | 8     | 180.0 | 77.50  | 66.19  | 82.93       | 68.73       |
+   | 9     | 202.5 | 91.10  | 51.42  | 94.23       | 56.54       |
+   | 10    | 225.0 | 113.67 | 44.05  | 114.41      | 50.01       |
+   | 11    | 247.5 | 141.78 | 45.20  | 140.68      | 51.10       |
+   | 12    | 270.0 | 171.13 | 54.68  | 168.60      | 60.12       |
+   | 13    | 292.5 | 197.27 | 71.07  | 193.45      | 75.70       |
+   | 14    | 315.0 | 216.21 | 91.86  | 211.18      | 95.13       |
+   | 15    | 337.5 | 225.07 | 113.89 | 219.14      | 114.78      |
 
    ✅ All 16 waypoints calculated
 
-3. **Verification - ellipse equation check at t = 0°:**
+3. **Verification: ellipse equation check at $t = 0^\circ$:**
 
-   **For rotated ellipse:** $\frac{(x_{rot} - 150)^2}{80^2} \cos^2(25°) + \frac{(y_{rot} - 100)^2}{50^2} \sin^2(25°) + \text{cross terms} = 1$
-
-   Actually, simpler verification: distance from center at t = 0° before rotation:
+   Rotation and translation do not change the distance of a point from the ellipse centre. Distance from center at $t = 0^\circ$ before rotation:
    $$\sqrt{80^2 + 0^2} = 80 \text{ mm}$$ ✅ (semi-major axis)
 
-   After rotation and translation to (150, 100):
+   After rotation and translation to $(150, 100)$:
    $$\text{Distance} = \sqrt{(222.50-150)^2 + (133.81-100)^2} = \sqrt{72.5^2 + 33.81^2}$$
    $$= \sqrt{5256.25 + 1143.12} = \sqrt{6399.37} = 80.0 \text{ mm}$$ ✅
 
@@ -594,68 +561,66 @@ A CNC router must cut an elliptical slot in a composite panel at a 25° angle wi
 
 1. **Archimedean spiral in polar form:**
 
+   A cutter that goes straight down onto the tool path leaves a mark and takes a sudden load. So it goes down inside the pocket and moves out to the path along a spiral. In an Archimedean spiral the radius grows by the same amount in every turn, like the groove of a record:
+
    $$r(\theta) = r_0 + \frac{p}{2\pi}\theta$$
 
    **Where:**
-   - $r_0$ = starting radius (at ellipse boundary)
-   - $p$ = pitch = 0.5 mm per revolution
-   - $\theta \in [0, 4\pi]$ for 2 revolutions
+   - $r_0$ = starting radius = $0$ (the cutter plunges at the spiral centre)
+   - $p$ = pitch = $6\ \text{mm}$ per revolution (half the tool diameter, so each turn cuts half a cutter width)
+   - $\theta$ = angle turned along the spiral, in radians, from $0$ to $4\pi$ for 2 revolutions
+   - Final radius: $r(4\pi) = 2 \times 6 = 12\ \text{mm}$
 
-2. **Starting point at t = 0° on ellipse (entry point):**
+2. **End point and spiral centre:**
 
-   Entry at $(x, y) = (222.50, 133.81)$ mm
+   The spiral must end at the first tool-centre point of the ellipse path (Step 2, $t = 0^\circ$):
+   $$(x_{tool}, y_{tool}) = (217.06, 131.27) \text{ mm}$$
 
-   Distance from center:
-   $$r_0 = 80.0 \text{ mm}$$ ✅ (calculated above)
+   This point lies on the major axis, at $80 - 6 = 74\ \text{mm}$ from the ellipse centre in the direction $\theta_0$:
+   $$\theta_0 = \arctan2(131.27 - 100, 217.06 - 150) = \arctan2(31.27, 67.06) = 25.0^\circ$$ ✅
 
-   Angle from center:
-   $$\theta_0 = \arctan2(133.81 - 100, 222.50 - 150) = \arctan2(33.81, 72.50) = 25.0°$$ ✅
+   The spiral centre (plunge point) is $12\ \text{mm}$ closer to the ellipse centre on the same axis, at $74 - 12 = 62\ \text{mm}$:
+   $$z_s = (150 + 100i) + 62 \cdot e^{i25^\circ} = (150 + 56.19) + i(100 + 26.20) = 206.19 + 126.20i$$ ✅
 
-3. **Spiral equation (working inward to center):**
+3. **Spiral equation (opening outward from the plunge point):**
 
-   $$r(\theta) = 80.0 - \frac{0.5}{2\pi}\theta$$ (negative for inward spiral)
+   $$r(\theta) = \frac{6}{2\pi}\theta = 0.9549\,\theta$$ ($\theta$ in radians)
 
-   **In complex form centered at (150, 100):**
-   $$z(\theta) = (150 + 100i) + r(\theta) \cdot e^{i(\theta_0 + \theta)}$$
+   **In complex form centered at $z_s$:**
+   $$z(\theta) = z_s + r(\theta) \cdot e^{i(\theta_0 + \theta)}$$
 
-   $$z(\theta) = (150 + 100i) + [80.0 - 0.0796\theta] \cdot e^{i(25° + \theta)}$$
+   $$z(\theta) = (206.19 + 126.20i) + 0.9549\,\theta \cdot e^{i(25^\circ + \theta)}$$
 
-4. **Spiral waypoints (8 points over 2 revolutions):**
+4. **Spiral waypoints (8 steps over 2 revolutions):**
 
-   | Point | θ (rad) | θ (°)  | r (mm) | x (mm) | y (mm) |
+   | Point | $\theta$ (rad) | $\theta$ (°)  | $r$ (mm) | $x$ (mm) | $y$ (mm) |
    |-------|---------|--------|--------|--------|--------|
-   | 0     | 0.000   | 0.0    | 80.00  | 222.50 | 133.81 |
-   | 1     | 0.785   | 45.0   | 79.94  | 206.37 | 153.69 |
-   | 2     | 1.571   | 90.0   | 79.87  | 175.94 | 162.45 |
-   | 3     | 2.356   | 135.0  | 79.81  | 138.19 | 157.31 |
-   | 4     | 3.142   | 180.0  | 79.75  | 100.59 | 139.44 |
-   | 5     | 3.927   | 225.0  | 79.69  | 70.41  | 112.81 |
-   | 6     | 4.712   | 270.0  | 79.62  | 54.84  | 82.06  |
-   | 7     | 5.498   | 315.0  | 79.56  | 57.76  | 52.78  |
-   | 8     | 6.283   | 360.0  | 79.50  | 77.44  | 32.19  |
+   | 0     | 0.000   | 0.0    | 0.00   | 206.19 | 126.20 |
+   | 1     | 1.571   | 90.0   | 1.50   | 205.56 | 127.56 |
+   | 2     | 3.142   | 180.0  | 3.00   | 203.47 | 124.93 |
+   | 3     | 4.712   | 270.0  | 4.50   | 208.09 | 122.12 |
+   | 4     | 6.283   | 360.0  | 6.00   | 211.63 | 128.74 |
+   | 5     | 7.854   | 450.0  | 7.50   | 203.02 | 133.00 |
+   | 6     | 9.425   | 540.0  | 9.00   | 198.03 | 122.40 |
+   | 7     | 10.996  | 630.0  | 10.50  | 210.63 | 116.69 |
+   | 8     | 12.566  | 720.0  | 12.00  | 217.07 | 131.27 |
 
-   ✅ Spiral reduces radius by 0.5 mm over 2 revolutions (80.00 → 79.50 mm)
+   ✅ Spiral radius grows by $6\ \text{mm}$ per revolution, $12\ \text{mm}$ over 2 revolutions ($0 \rightarrow 12\ \text{mm}$). Point 8 is the tool path start point of Step 2 (the $0.01\ \text{mm}$ difference in $x$ is rounding).
 
 5. **Tool offset application to spiral:**
 
-   Same normal vector method as ellipse, but now normal points radially outward from (150, 100):
+   The spiral is already a path of the tool centre, so it needs no offset. We only check that the cutter does not cut into the finished wall.
 
-   $$\hat{n}(\theta) = \frac{1}{r(\theta)} \begin{bmatrix} r(\theta)\cos(\theta_0 + \theta) \\ r(\theta)\sin(\theta_0 + \theta) \end{bmatrix}$$
+   The cutter edge reaches at most $r(\theta) + 6\ \text{mm}$ from $z_s$. At the end of the spiral this is $12 + 6 = 18\ \text{mm}$, exactly the end of the major axis: $62 + 18 = 80\ \text{mm} = a$ ✅
 
-   Tool center offset (6 mm inward):
-   $$\vec{p}_{tool}(\theta) = \vec{p}(\theta) - 6 \cdot \hat{n}(\theta)$$
-
-   For circular/spiral paths, this simplifies to:
-   $$r_{tool}(\theta) = r(\theta) - 6 = 74.0 - 0.0796\theta$$ ✅
+   At that point the wall curves with a radius of $b^2/a = 50^2/80 = 31.25\ \text{mm}$. A circle of radius $18\ \text{mm}$ that touches the wall there from inside curves more tightly, so it stays inside. The cutter touches the wall only at the last point ✅
 
 </Steps>
 
 :::note[Engineering Insight]
-This application demonstrates **complex number elegance** for parametric curve generation and rotation. The key formula $z_{rot} = z \cdot e^{i\alpha}$ rotates the entire ellipse by simply multiplying every point by $e^{i25°}$ - no trigonometric identities needed!
+One multiplication, $z_{rot} = z \cdot e^{i25^\circ}$, turns the whole ellipse. One addition moves it to its place. The order is fixed: turn about the centre of the shape first, then shift.
 
-**Key Concept:** Tool offset requires calculating the **outward normal vector** at each point. For general parametric curves, the normal is perpendicular to the tangent $\frac{dz}{dt}$. Complex representation makes this geometric relationship explicit and computationally efficient.
-
-**Practical Advantage:** The Archimedean spiral entry eliminates **plunge marks** and **material shock** when the cutter enters the workpiece. By gradually spiraling from outside to the final path, we distribute cutting forces smoothly and extend tool life by 20-40% in composite materials.
+The tool path is not a smaller ellipse. It is the wall moved inward by 6 mm along the normal at every point, and the normal comes from the tangent $\frac{dz}{dt}$.
 :::
 
 </details>
@@ -665,42 +630,48 @@ This application demonstrates **complex number elegance** for parametric curve g
 <InArticleAd />
 
 
-An autonomous mobile robot must navigate from a starting position to a goal position while avoiding a circular obstacle using arc trajectories.
+A mobile robot must drive from a start to a goal. A round obstacle stands in the way. The path is two straight lines joined by an arc around the obstacle.
 
 :::note[System Problem Statement]
-- **Configuration:** Differential drive mobile robot (two independently driven wheels)
-- **Task:** Calculate collision-free path using complex number rotations and translations
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Mobile Robot Path Planning](https://cdn.siliconwit.com/education/spatial-mechanics/mobile-robot-path.png)
-  </TailwindWrapper>
-</div>
-**What we need to calculate:**
-1. **Forward kinematics** for differential drive using complex numbers
-2. **Arc trajectory** from rotation center using polar representation
-3. **Collision detection** using complex magnitude (distance calculation)
-4. **Path waypoints** with positions and orientations every 0.5m
-5. **Velocity profile** for smooth motion control
+- **Configuration:** Differential drive mobile robot. Its two wheels are driven separately, so it steers by wheel speed and can turn on the spot
+- **Task:** Calculate a path that does not touch the obstacle, with complex numbers
 
-**Key Question:** How do we use complex numbers to plan smooth arc trajectories and verify collision-free paths?
+**What we need to calculate:**
+1. **Guard circle** around the obstacle that the robot centre must not enter
+2. **Tangent points** where the straight lines meet the arc
+3. **Arc** between the tangent points, with the heading of the robot along it
+4. **Collision check** of every segment along its whole length
+5. **Waypoints** with position and heading every 0.5 m
+
+**Key Question:** How do complex numbers give an arc path, and how do we prove that the path is free of collision?
 :::
 
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Robot Navigation Scenario](https://cdn.siliconwit.com/education/spatial-mechanics/agv-navigation-diagram.png)
-  </TailwindWrapper>
-</div>
+The sketch shows the plan. It is not to scale, and the round obstacle is drawn as a box.
+
+```text
+                                         o G (8, 6)
+               arc                      ╱
+          T1 o-----o T2----------------╱
+            ╱
+           ╱        +------------------+
+          ╱         | obstacle r = 1.5 |
+         ╱          | centre (4, 2)    |
+        ╱           +------------------+
+       ╱
+    S o  (0, 0)     the path stays 2.5 m from the centre
+```
+
+<Card title="Equivalent System Model" icon="document">
 **Given:**
-- **Starting pose:** $(x_0, y_0, \theta_0) = (0, 0, 0°)$
-- **Goal pose:** $(x_g, y_g, \theta_g) = (8, 6, 45°)$ meters
+- **Starting pose:** $(x_0, y_0, \theta_0) = (0, 0, 0^\circ)$. A pose is a position in m and a heading, the direction in which the robot faces
+- **Goal pose:** $(x_g, y_g, \theta_g) = (8, 6, 45^\circ)$ meters
 - **Obstacle:** Circle centered at $(4, 2)$ m with radius $r_{obs} = 1.5$ m
 - **Safety clearance:** 0.5 m minimum distance from obstacle
-- **Robot dimensions:** Wheelbase L = 0.6 m, width W = 0.5 m
+- **Robot dimensions:** Wheelbase $L = 0.6\ \text{m}$, width $W = 0.5\ \text{m}$
 - **Waypoint spacing:** 0.5 m along path
 </Card>
 
-### Step 1: Path Strategy - Three-Segment Arc Trajectory
+### Step 1: Path Strategy, Three-Segment Arc Trajectory
 
 <details>
 <summary>**Click to reveal path planning strategy**</summary>
@@ -709,44 +680,53 @@ An autonomous mobile robot must navigate from a starting position to a goal posi
 
 1. **Path segments:**
 
-   - **Segment 1:** Straight line from start, then arc to avoid obstacle
-   - **Segment 2:** Arc around obstacle (maintains constant distance)
-   - **Segment 3:** Arc transitioning to final approach, then straight to goal
+   The straight line from start to goal passes $0.8\ \text{m}$ from the obstacle centre, so it is blocked. The shortest free path touches a guard circle around the obstacle:
 
-2. **Key waypoints (manually chosen to avoid obstacle):**
+   - **Segment 1:** Straight line from the start to a tangent point $T_1$ on the guard circle
+   - **Segment 2:** Arc around the obstacle from $T_1$ to $T_2$ (maintains constant distance)
+   - **Segment 3:** Straight line from the tangent point $T_2$ to the goal
 
-   | Waypoint | Description | Position (m) | Orientation |
-   |----------|-------------|--------------|-------------|
-   | P₀       | Start       | (0, 0)       | 0°          |
-   | P₁       | Pre-arc     | (2, 0)       | 0°          |
-   | P₂       | Arc start   | (3, 1)       | 30°         |
-   | P₃       | Arc mid     | (4.5, 3.5)   | 60°         |
-   | P₄       | Arc end     | (6, 5)       | 90°         |
-   | P₅       | Goal        | (8, 6)       | 45°         |
+   A differential drive robot can turn on the spot. It turns at the start to face $T_1$, and turns again at the goal to reach the final heading of $45^\circ$.
 
-3. **Arc center calculation for Segment 2 (P₂ to P₄):**
+2. **Guard circle radius:**
 
-   **Given P₂ = (3, 1) and desired radius R = 3 m:**
+   The robot centre must stay away from the obstacle centre by the obstacle radius, the safety clearance and half the robot width:
 
-   Arc center perpendicular to left of robot at P₂ (θ = 30°):
+   $$r_{avoid} = r_{obs} + d_{safe} + \frac{W}{2} = 1.5 + 0.5 + 0.25 = 2.25 \text{ m}$$ ✅
 
-   **Center offset direction (rotate 90° left from heading):**
-   $$\theta_{center} = 30° + 90° = 120°$$
+   We choose an arc radius a little larger, $R = 2.5\ \text{m}$, centred on the obstacle: $z_{obs} = 4 + 2i$. This leaves a margin of $0.25\ \text{m}$ for tracking error.
 
-   **Arc center in complex form:**
-   $$z_{center} = z_{P2} + R \cdot e^{i120°}$$
-   $$z_{center} = (3 + i) + 3(\cos(120°) + i\sin(120°))$$
-   $$z_{center} = (3 + i) + 3(-0.5 + 0.866i)$$
-   $$z_{center} = (3 - 1.5) + i(1 + 2.598)$$
-   $$z_{center} = 1.5 + 3.598i$$ ✅
+3. **Tangent point calculation using complex numbers:**
 
-   **Center position:** $(1.5, 3.598)$ m ✅
+   A tangent is a straight line that touches the circle at one point and does not cut it. For a point $z$ outside a circle of radius $R$, the two tangent points lie at an angle $\beta = \arccos(R/d)$ on each side of the line from the centre to $z$. Here $d = |z - z_{obs}|$ is the distance from the centre to $z$ in m, and $\arg$ is the direction angle of a complex number.
 
-4. **Verification - distance from center to P₂:**
+   **From the start $z_0 = 0$:**
+   $$z_0 - z_{obs} = -4 - 2i, \quad d_0 = \sqrt{16 + 4} = 4.472 \text{ m}, \quad \arg = 206.565^\circ$$
+   $$\beta_0 = \arccos\left(\frac{2.5}{4.472}\right) = 56.012^\circ$$
 
-   $$|z_{P2} - z_{center}| = |(3 + i) - (1.5 + 3.598i)|$$
-   $$= |1.5 - 2.598i| = \sqrt{1.5^2 + 2.598^2}$$
-   $$= \sqrt{2.25 + 6.75} = \sqrt{9.0} = 3.0 \text{ m}$$ ✅ (equals radius R)
+   **From the goal $z_g = 8 + 6i$:**
+   $$z_g - z_{obs} = 4 + 4i, \quad d_g = \sqrt{16 + 16} = 5.657 \text{ m}, \quad \arg = 45^\circ$$
+   $$\beta_g = \arccos\left(\frac{2.5}{5.657}\right) = 63.772^\circ$$
+
+   The robot passes over the top of the obstacle (clockwise around it). This side needs the shorter arc. The tangent points are at these angles on the guard circle:
+
+   $$\alpha_1 = 206.565^\circ - 56.012^\circ = 150.55^\circ, \quad \alpha_2 = 45^\circ + 63.772^\circ = 108.77^\circ$$
+
+   $$T_1 = z_{obs} + R e^{i\alpha_1} = (4 + 2i) + 2.5(-0.8708 + 0.4916i) = 1.823 + 3.229i$$ ✅
+   $$T_2 = z_{obs} + R e^{i\alpha_2} = (4 + 2i) + 2.5(-0.3218 + 0.9468i) = 3.195 + 4.367i$$ ✅
+
+4. **Headings of the straight segments:**
+
+   The robot drives from the start $(0, 0)$ to $T_1$ and from $T_2$ to the goal $(8, 6)$:
+   $$\theta_1 = \arg(T_1 - z_0) = \arctan2(3.229, 1.823) = 60.55^\circ$$ ✅
+   $$\theta_3 = \arg(z_g - T_2) = \arctan2(1.633, 4.805) = 18.77^\circ$$ ✅
+
+5. **Verification of the tangent lengths:**
+
+   A tangent, the radius and the line to the centre form a right triangle, so the straight lengths follow from Pythagoras:
+
+   $$|T_1 - z_0| = \sqrt{d_0^2 - R^2} = \sqrt{20 - 6.25} = 3.708 \text{ m}$$ ✅
+   $$|z_g - T_2| = \sqrt{d_g^2 - R^2} = \sqrt{32 - 6.25} = 5.074 \text{ m}$$ ✅
 
 </Steps>
 
@@ -759,52 +739,54 @@ An autonomous mobile robot must navigate from a starting position to a goal posi
 
 <Steps>
 
-1. **Parametric arc equation (Segment 2: P₂ to P₄):**
+1. **Parametric arc equation (Segment 2: $T_1$ to $T_2$):**
 
-   **Arc center:** $z_c = 1.5 + 3.598i$
+   The arc is centred on the obstacle, $z_c = z_{obs} = 4 + 2i$. The coordinates of the tangent points give back the two angles of Step 1, which checks them:
 
-   **Starting angle** (from center to P₂):
-   $$\alpha_{start} = \arctan2(y_{P2} - y_c, x_{P2} - x_c)$$
-   $$\alpha_{start} = \arctan2(1 - 3.598, 3 - 1.5) = \arctan2(-2.598, 1.5)$$
-   $$\alpha_{start} = -60°$$ ✅
+   $$\alpha_{start} = \arctan2(3.229 - 2, 1.823 - 4) = \arctan2(1.229, -2.177) = 150.55^\circ$$ ✅
 
-   **Ending angle** (from center to P₄):
-   $$\alpha_{end} = \arctan2(y_{P4} - y_c, x_{P4} - x_c)$$
-   $$\alpha_{end} = \arctan2(5 - 3.598, 6 - 1.5) = \arctan2(1.402, 4.5)$$
-   $$\alpha_{end} = 17.3°$$ ✅
+   $$\alpha_{end} = \arctan2(4.367 - 2, 3.195 - 4) = \arctan2(2.367, -0.805) = 108.77^\circ$$ ✅
 
-   **Arc sweep:** $\Delta\alpha = 17.3° - (-60°) = 77.3°$ ✅
+   **Arc sweep:** $\Delta\alpha = 150.55^\circ - 108.77^\circ = 41.78^\circ$ (clockwise, a right turn) ✅
 
-2. **Position along arc as function of angle α:**
+2. **Position along arc as function of angle $\alpha$:**
 
-   $$z(\alpha) = z_c + R \cdot e^{i\alpha}$$
-   $$z(\alpha) = (1.5 + 3.598i) + 3 \cdot e^{i\alpha}$$
+   $$z(\alpha) = z_c + R \cdot e^{i\alpha} = (4 + 2i) + 2.5 \cdot e^{i\alpha}$$
 
    **In Cartesian form:**
-   $$x(\alpha) = 1.5 + 3\cos(\alpha)$$ ✅
-   $$y(\alpha) = 3.598 + 3\sin(\alpha)$$ ✅
+   $$x(\alpha) = 4 + 2.5\cos(\alpha)$$ ✅
+   $$y(\alpha) = 2 + 2.5\sin(\alpha)$$ ✅
+
+   with $\alpha$ decreasing from $150.55^\circ$ to $108.77^\circ$.
 
 3. **Robot orientation along arc (tangent direction):**
 
-   **Tangent vector:**
-   $$\frac{dz}{d\alpha} = R \cdot i \cdot e^{i\alpha} = 3i \cdot e^{i\alpha}$$
+   **Tangent vector for decreasing $\alpha$:**
+   $$-\frac{dz}{d\alpha} = -R \cdot i \cdot e^{i\alpha} = 2.5 \cdot e^{i(\alpha - 90^\circ)}$$
 
-   This represents a vector rotated 90° from the radius vector.
+   This is the radius vector rotated $90^\circ$ clockwise.
 
    **Orientation angle:**
-   $$\theta(\alpha) = \alpha + 90°$$ ✅ (for counterclockwise arc, left turn)
+   $$\theta(\alpha) = \alpha - 90^\circ$$ ✅ (for clockwise arc, right turn)
 
-   **Verification at α = -60° (P₂):**
-   $$\theta(-60°) = -60° + 90° = 30°$$ ✅ (matches P₂ orientation)
+   **Verification at both ends:**
+   $$\theta(150.55^\circ) = 60.55^\circ$$ ✅ (matches the heading of Segment 1)
+   $$\theta(108.77^\circ) = 18.77^\circ$$ ✅ (matches the heading of Segment 3)
+
+   The heading is continuous at $T_1$ and $T_2$, so the robot does not stop between segments.
 
 4. **Arc length calculation:**
 
-   $$s = R \cdot \Delta\alpha_{rad} = 3 \cdot (77.3° \cdot \frac{\pi}{180°})$$
-   $$s = 3 \cdot 1.349 = 4.05 \text{ m}$$ ✅
+   $$s = R \cdot \Delta\alpha_{rad} = 2.5 \cdot \left(41.78^\circ \cdot \frac{\pi}{180^\circ}\right)$$
+   $$s = 2.5 \cdot 0.7292 = 1.823 \text{ m}$$ ✅
 
-5. **Number of waypoints along arc (0.5 m spacing):**
+5. **Total path length and number of waypoints ($0.5\ \text{m}$ spacing):**
 
-   $$N = \lceil \frac{s}{0.5} \rceil = \lceil \frac{4.05}{0.5} \rceil = \lceil 8.1 \rceil = 9 \text{ waypoints}$$ ✅
+   $$s_{total} = 3.708 + 1.823 + 5.074 = 10.605 \text{ m}$$ ✅
+
+   $$N = \left\lfloor \frac{10.605}{0.5} \right\rfloor + 1 = 21 + 1 = 22 \text{ evenly spaced waypoints}$$
+
+   Adding the goal and the two tangent points gives **25 waypoints** ✅
 
 </Steps>
 
@@ -819,224 +801,124 @@ An autonomous mobile robot must navigate from a starting position to a goal posi
 
 1. **Obstacle representation in complex form:**
 
-   **Obstacle center:** $z_{obs} = 4 + 2i$ (4, 2) m
-   **Obstacle radius:** $r_{obs} = 1.5$ m
-   **Safety clearance:** $d_{safe} = 0.5$ m
-   **Total avoidance radius:** $r_{avoid} = r_{obs} + d_{safe} = 2.0$ m ✅
+   The obstacle centre is $z_{obs} = 4 + 2i$, and the robot centre must stay at least $r_{avoid} = 1.5 + 0.5 + 0.25 = 2.25$ m from it (Step 1) ✅
 
-2. **Distance from any point z to obstacle:**
+2. **Distance from any point $z$ to obstacle:**
 
    $$d(z) = |z - z_{obs}| = |z - (4 + 2i)|$$
 
-   **Collision condition:**
-   - Collision if $d(z) < r_{avoid} = 2.0$ m
-   - Safe if $d(z) \geq 2.0$ m
+   A point is safe if $d(z) \geq 2.25$ m. The end points of a segment are not enough: a segment can pass close to the obstacle between two safe end points. So each segment is checked along its whole length.
 
-3. **Check all key waypoints:**
+3. **Distance from the obstacle to a straight segment $A \rightarrow B$:**
 
-   | Point | Position z | z - z_obs | Distance (m) | Safe? |
-   |-------|------------|-----------|--------------|-------|
-   | P₀    | 0 + 0i     | -4 - 2i   | 4.47         | ✅ Yes |
-   | P₁    | 2 + 0i     | -2 - 2i   | 2.83         | ✅ Yes |
-   | P₂    | 3 + i      | -1 - i    | 1.41         | ❌ No  |
-   | P₃    | 4.5 + 3.5i | 0.5 + 1.5i| 1.58         | ❌ No  |
-   | P₄    | 6 + 5i     | 2 + 3i    | 3.61         | ✅ Yes |
-   | P₅    | 8 + 6i     | 4 + 4i    | 5.66         | ✅ Yes |
+   Project the obstacle centre onto the line and keep the result inside the segment. In the formula, $t^*$ is the fraction of the way from $A$ to $B$ at which the line is closest. The bar is the conjugate, which changes the sign of the $i$ part, and $\text{Re}$ takes the part without $i$:
 
-4. **Analysis:**
+   $$t^* = \frac{\text{Re}\left[(z_{obs} - A)\,\overline{(B - A)}\right]}{|B - A|^2}, \quad t = \min(1, \max(0, t^*))$$
 
-   P₂ and P₃ are **too close** to the obstacle! We need to recalculate the arc with larger radius.
+   $$d_{min} = |z_{obs} - (A + t(B - A))|$$
 
-5. **Revised arc calculation with R = 4 m:**
+   **Segment 1 ($A = 0$, $B = T_1 = 1.823 + 3.229i$):**
+   $$t^* = \frac{4(1.823) + 2(3.229)}{3.708^2} = \frac{13.75}{13.75} = 1.00$$
+   The closest point is the end $T_1$:
+   $$d_{min} = |z_{obs} - T_1| = |2.177 - 1.229i| = \sqrt{4.74 + 1.51} = 2.50 \text{ m}$$ ✅
 
-   **New arc center from P₂ = (3, 1) with R = 4 m:**
-   $$z_{center} = (3 + i) + 4 \cdot e^{i120°}$$
-   $$z_{center} = (3 + i) + 4(-0.5 + 0.866i)$$
-   $$z_{center} = (3 - 2) + i(1 + 3.464)$$
-   $$z_{center} = 1 + 4.464i$$ ✅
+   **Segment 3 ($A = T_2 = 3.195 + 4.367i$, $B = 8 + 6i$):**
+   $$z_{obs} - A = 0.805 - 2.367i, \quad B - A = 4.805 + 1.633i$$
+   $$t^* = \frac{0.805(4.805) - 2.367(1.633)}{5.074^2} = \frac{3.868 - 3.865}{25.75} \approx 0$$
+   The closest point is the start $T_2$:
+   $$d_{min} = |z_{obs} - T_2| = \sqrt{0.805^2 + 2.367^2} = \sqrt{0.65 + 5.60} = 2.50 \text{ m}$$ ✅
 
-   **Closest point on arc to obstacle:**
+   Both results are expected: a tangent line is closest to the circle centre at its tangent point.
 
-   The closest point is along the line from arc center to obstacle center.
+4. **Distance from the obstacle to the arc (Segment 2):**
 
-   **Direction from arc center to obstacle:**
-   $$z_{obs} - z_{center} = (4 + 2i) - (1 + 4.464i) = 3 - 2.464i$$
+   The arc is centred on the obstacle, so every point of it is at the same distance:
 
-   **Distance from arc center to obstacle center:**
-   $$d_{c-obs} = |3 - 2.464i| = \sqrt{9 + 6.07} = \sqrt{15.07} = 3.88 \text{ m}$$ ✅
+   $$d(z(\alpha)) = |2.5 \cdot e^{i\alpha}| = 2.50 \text{ m}$$ ✅
 
-   **Closest point on arc:**
-   $$z_{closest} = z_{center} + R \cdot \frac{z_{obs} - z_{center}}{|z_{obs} - z_{center}|}$$
-   $$z_{closest} = (1 + 4.464i) + 4 \cdot \frac{3 - 2.464i}{3.88}$$
-   $$z_{closest} = (1 + 4.464i) + 4(0.773 - 0.635i)$$
-   $$z_{closest} = 1 + 3.09 + i(4.464 - 2.54)$$
-   $$z_{closest} = 4.09 + 1.92i$$ ✅
+5. **Analysis:**
 
-   **Distance from closest arc point to obstacle:**
-   $$d_{min} = |z_{closest} - z_{obs}| = |(4.09 + 1.92i) - (4 + 2i)|$$
-   $$d_{min} = |0.09 - 0.08i| = \sqrt{0.0081 + 0.0064} = 0.12 \text{ m}$$
-
-   ❌ **Still too close!** (< 2.0 m required)
-
-6. **Revised arc with R = 5.5 m:**
-
-   Following same process:
-   $$z_{center} = (3 + i) + 5.5 \cdot e^{i120°} = (0.25 + 5.763i)$$ ✅
-
-   **Minimum clearance:**
-   $$d_{c-obs} = |(4 + 2i) - (0.25 + 5.763i)| = |3.75 - 3.763i| = 5.31 \text{ m}$$
-   $$d_{min} = d_{c-obs} - R = 5.31 - 5.5 = -0.19 \text{ m}$$
-
-   Wait, this means the arc center is **inside** the avoidance zone. Let me recalculate...
-
-   Actually: $d_{min} = d_{c-obs} - R$ only if obstacle is outside the arc. Since $R = 5.5$ and $d_{c-obs} = 5.31$, the obstacle is **inside** the arc curve.
-
-   **Correct minimum distance** (from arc to obstacle):
-   $$d_{min} = R - d_{c-obs} = 5.5 - 5.31 = 0.19 \text{ m}$$ ❌ Still too close!
-
-7. **Final revised path - go around from the top with R = 3 m, but adjust P₂:**
-
-   **New P₂:** $(2.5, 2)$ with orientation 60°
-
-   **Arc center:**
-   $$z_{center} = (2.5 + 2i) + 3 \cdot e^{i150°}$$
-   $$z_{center} = (2.5 + 2i) + 3(-0.866 + 0.5i)$$
-   $$z_{center} = (-0.098 + 3.5i)$$ ✅
-
-   **Distance from center to obstacle:**
-   $$d_{c-obs} = |(4 + 2i) - (-0.098 + 3.5i)| = |4.098 - 1.5i| = \sqrt{16.79 + 2.25} = 4.36 \text{ m}$$ ✅
-
-   **Minimum clearance:**
-   $$d_{min} = d_{c-obs} - R = 4.36 - 3.0 = 1.36 \text{ m}$$
-
-   ❌ Still less than 2.0 m!
-
-8. **Simpler approach - straight line segments avoiding obstacle:**
-
-   **Revised waypoints:**
-   - P₀: (0, 0), θ = 0°
-   - P₁: (2, 0), θ = 53.13° (turn toward P₂)
-   - P₂: (3, 4), θ = 45° (cleared obstacle)
-   - P₃: (6, 5.5), θ = 45°
-   - P₄: (8, 6), θ = 45° (goal)
-
-   **Check P₂ clearance:**
-   $$d(P_2) = |(3 + 4i) - (4 + 2i)| = |-1 + 2i| = \sqrt{1 + 4} = 2.24 \text{ m}$$ ✅ (> 2.0 m required!)
+   All three segments have $d_{min} = 2.50\ \text{m}$, above the required $2.25\ \text{m}$. The whole path stays $2.50\ \text{m}$ or more from the obstacle centre. The robot centre is at least $2.50 - 1.50 = 1.00\ \text{m}$ from the obstacle surface, and the side of the robot is at least $1.00 - 0.25 = 0.75\ \text{m}$ from it. The required clearance is $0.5\ \text{m}$, so the path is collision-free with a margin of $0.25\ \text{m}$ ✅
 
 </Steps>
 
 </details>
 
-### Step 4: Waypoint Generation with 0.5m Spacing
+### Step 4: Waypoint Generation with 0.5 m Spacing
 
 <details>
 <summary>**Click to reveal waypoint generation**</summary>
 
 <Steps>
 
-1. **Segment P₀ to P₁ (straight, 2 m):**
+1. **Segment 1, $P_0$ to $T_1$ (straight, $3.708\ \text{m}$):**
 
-   $$z(s) = s \cdot e^{i0°} = s$$ where $s \in [0, 2]$
+   $$z(s) = s \cdot e^{i60.55^\circ} = s(0.4916 + 0.8708i)$$ where $s \in [0, 3.708]$
 
-   | Point | s (m) | x (m) | y (m) | θ (°) |
-   |-------|-------|-------|-------|-------|
-   | 0     | 0.0   | 0.0   | 0.0   | 0     |
-   | 1     | 0.5   | 0.5   | 0.0   | 0     |
-   | 2     | 1.0   | 1.0   | 0.0   | 0     |
-   | 3     | 1.5   | 1.5   | 0.0   | 0     |
-   | 4     | 2.0   | 2.0   | 0.0   | 53.13 |
+   | Point | $s$ (m) | $x$ (m) | $y$ (m) | $\theta$ (°) | $d$ to obstacle (m) |
+   |-------|-------|-------|-------|-------|-------|
+   | 0     | 0.0   | 0.00  | 0.00  | 60.6  | 4.47 |
+   | 1     | 0.5   | 0.25  | 0.44  | 60.6  | 4.07 |
+   | 2     | 1.0   | 0.49  | 0.87  | 60.6  | 3.69 |
+   | 3     | 1.5   | 0.74  | 1.31  | 60.6  | 3.34 |
+   | 4     | 2.0   | 0.98  | 1.74  | 60.6  | 3.03 |
+   | 5     | 2.5   | 1.23  | 2.18  | 60.6  | 2.78 |
+   | 6     | 3.0   | 1.47  | 2.61  | 60.6  | 2.60 |
+   | 7     | 3.5   | 1.72  | 3.05  | 60.6  | 2.51 |
+   | $T_1$ | 3.708 | 1.82  | 3.23  | 60.6  | 2.50 |
 
-   ✅ 5 waypoints (orientation changes at P₁ for next segment)
+   ✅ 9 waypoints (the robot first turns on the spot from $0^\circ$ to $60.6^\circ$ at point 0)
 
-2. **Segment P₁ to P₂ (arc):**
+2. **Segment 2, $T_1$ to $T_2$ (arc, $1.823\ \text{m}$):**
 
-   **Vector from P₁ to P₂:**
-   $$\Delta z = (3 + 4i) - (2 + 0i) = 1 + 4i$$
-   $$|\Delta z| = \sqrt{1 + 16} = \sqrt{17} = 4.12 \text{ m}$$ ✅
+   A distance $s$ along the path corresponds to the arc angle:
+   $$\alpha(s) = 150.55^\circ - \frac{s - 3.708}{2.5} \cdot \frac{180^\circ}{\pi}$$
 
-   **For smooth arc, use radius R = 6 m:**
+   $$z(s) = (4 + 2i) + 2.5 \cdot e^{i\alpha(s)}, \quad \theta(s) = \alpha(s) - 90^\circ$$ ✅
 
-   **Arc center perpendicular bisector method:**
+   | Point | $s$ (m) | $\alpha$ (°) | $x$ (m) | $y$ (m) | $\theta$ (°) | $d$ to obstacle (m) |
+   |-------|-------|-------|-------|-------|-------|-------|
+   | 8     | 4.0   | 143.9 | 1.98  | 3.47  | 53.9  | 2.50 |
+   | 9     | 4.5   | 132.4 | 2.31  | 3.85  | 42.4  | 2.50 |
+   | 10    | 5.0   | 120.9 | 2.71  | 4.14  | 30.9  | 2.50 |
+   | 11    | 5.5   | 109.5 | 3.17  | 4.36  | 19.5  | 2.50 |
+   | $T_2$ | 5.531 | 108.8 | 3.20  | 4.37  | 18.8  | 2.50 |
 
-   Midpoint: $z_m = (2.5 + 2i)$
+   ✅ 5 waypoints
 
-   Direction P₁→P₂: $\phi = \arctan2(4, 1) = 75.96°$
+3. **Segment 3, $T_2$ to goal (straight, $5.074\ \text{m}$):**
 
-   Perpendicular: $\phi_{\perp} = 75.96° - 90° = -14.04°$ (for right turn)
+   $$z(s) = (3.195 + 4.367i) + (s - 5.531) \cdot e^{i18.77^\circ}$$
+   $$z(s) = (3.195 + 4.367i) + (s - 5.531)(0.9468 + 0.3218i)$$ ✅
 
-   Actually, let's use **direct complex parameterization** instead:
+   | Point | $s$ (m) | $x$ (m) | $y$ (m) | $\theta$ (°) | $d$ to obstacle (m) |
+   |-------|-------|-------|-------|-------|-------|
+   | 12    | 6.0   | 3.64  | 4.52  | 18.8  | 2.54 |
+   | 13    | 6.5   | 4.11  | 4.68  | 18.8  | 2.68 |
+   | 14    | 7.0   | 4.59  | 4.84  | 18.8  | 2.90 |
+   | 15    | 7.5   | 5.06  | 5.00  | 18.8  | 3.18 |
+   | 16    | 8.0   | 5.53  | 5.16  | 18.8  | 3.51 |
+   | 17    | 8.5   | 6.01  | 5.32  | 18.8  | 3.88 |
+   | 18    | 9.0   | 6.48  | 5.48  | 18.8  | 4.28 |
+   | 19    | 9.5   | 6.95  | 5.64  | 18.8  | 4.69 |
+   | 20    | 10.0  | 7.43  | 5.81  | 18.8  | 5.12 |
+   | 21    | 10.5  | 7.90  | 5.97  | 18.8  | 5.56 |
+   | Goal  | 10.605 | 8.00 | 6.00  | 45.0  | 5.66 |
 
-   **Linear interpolation** (simpler for this segment):
-   $$z(t) = z_{P1} + t \cdot (z_{P2} - z_{P1})$$ where $t \in [0, 1]$
-   $$z(t) = (2 + 0i) + t(1 + 4i)$$
-   $$z(t) = (2 + t) + 4ti$$ ✅
+   ✅ 11 waypoints (the robot turns on the spot from $18.8^\circ$ to $45^\circ$ at the goal)
 
-   **Orientation along segment:**
-   $$\theta = \arctan2(4, 1) = 75.96° \approx 76°$$ ✅
+4. **Totals:**
 
-   | Point | t | s (m) | x (m) | y (m) | θ (°) |
-   |-------|---|-------|-------|-------|-------|
-   | 5     | 0.121 | 0.5 | 2.12 | 0.48 | 76    |
-   | 6     | 0.242 | 1.0 | 2.24 | 0.97 | 76    |
-   | 7     | 0.364 | 1.5 | 2.36 | 1.46 | 76    |
-   | 8     | 0.485 | 2.0 | 2.49 | 1.94 | 76    |
-   | 9     | 0.606 | 2.5 | 2.61 | 2.42 | 76    |
-   | 10    | 0.727 | 3.0 | 2.73 | 2.91 | 76    |
-   | 11    | 0.848 | 3.5 | 2.85 | 3.39 | 76    |
-   | 12    | 0.970 | 4.0 | 2.97 | 3.88 | 76    |
-   | 13    | 1.000 | 4.12 | 3.0 | 4.0 | 45   |
+   **Total waypoints:** 9 + 5 + 11 = **25 waypoints** ✅
 
-   ✅ 9 waypoints (orientation changes to 45° at P₂)
-
-3. **Segment P₂ to P₃:**
-
-   $$\Delta z = (6 + 5.5i) - (3 + 4i) = 3 + 1.5i$$
-   $$|\Delta z| = \sqrt{9 + 2.25} = 3.35 \text{ m}$$
-
-   $$\theta = \arctan2(1.5, 3) = 26.57°$$
-
-   But we want constant 45° orientation, so use:
-   $$z(t) = (3 + 4i) + t(3 + 1.5i)$$
-
-   | Point | t | s (m) | x (m) | y (m) | θ (°) |
-   |-------|---|-------|-------|-------|-------|
-   | 14    | 0.149 | 0.5   | 3.45  | 4.22  | 45    |
-   | 15    | 0.299 | 1.0   | 3.90  | 4.45  | 45    |
-   | 16    | 0.448 | 1.5   | 4.34  | 4.67  | 45    |
-   | 17    | 0.597 | 2.0   | 4.79  | 4.90  | 45    |
-   | 18    | 0.746 | 2.5   | 5.24  | 5.12  | 45    |
-   | 19    | 0.896 | 3.0   | 5.69  | 5.34  | 45    |
-   | 20    | 1.000 | 3.35  | 6.0   | 5.5   | 45    |
-
-   ✅ 7 waypoints
-
-4. **Segment P₃ to P₄ (final to goal):**
-
-   $$\Delta z = (8 + 6i) - (6 + 5.5i) = 2 + 0.5i$$
-   $$|\Delta z| = \sqrt{4 + 0.25} = 2.06 \text{ m}$$
-
-   | Point | t | s (m) | x (m) | y (m) | θ (°) |
-   |-------|---|-------|-------|-------|-------|
-   | 21    | 0.243 | 0.5   | 6.49  | 5.62  | 45    |
-   | 22    | 0.485 | 1.0   | 6.97  | 5.74  | 45    |
-   | 23    | 0.728 | 1.5   | 7.46  | 5.86  | 45    |
-   | 24    | 1.000 | 2.06  | 8.0   | 6.0   | 45    |
-
-   ✅ 4 waypoints
-
-   **Total waypoints:** 5 + 9 + 7 + 4 = **25 waypoints** ✅
+   **Smallest distance to the obstacle centre in all tables:** $2.50\ \text{m}$, which is above the required $2.25\ \text{m}$ ✅
 
 </Steps>
 
 :::note[Engineering Insight]
-This application demonstrates **complex number distance calculations** for collision detection. The formula $d = |z_1 - z_2|$ elegantly computes Euclidean distance - the magnitude of the complex difference vector directly gives the physical distance in the plane.
+The whole plan uses three operations on complex numbers: a distance $d = |z - z_{obs}|$, a turn $z' = z \cdot e^{i\theta}$ and a shift $z' = z + \Delta z$.
 
-**Key Concept:** Path planning with complex numbers treats **positions as complex numbers** and **orientations as angles**. This unified representation simplifies:
-- Distance calculations: $d = |z - z_{obs}|$
-- Rotation: $z' = z \cdot e^{i\theta}$
-- Translation: $z' = z + \Delta z$
-
-**Practical Advantage:** Complex parameterization $z(t) = z_0 + t \cdot \Delta z$ provides **automatic linear interpolation** for waypoint generation. This is computationally efficient for real-time path planning on embedded mobile robot controllers with limited floating-point performance.
+The end points of a segment are not enough for a collision check. The closest point can lie between them, so each segment is checked along its whole length.
 :::
 
 </details>
@@ -1046,25 +928,18 @@ This application demonstrates **complex number distance calculations** for colli
 <InArticleAd />
 
 
-In this lesson, you mastered planar transformation mathematics through three applications: SCARA robot kinematics, CNC elliptical toolpaths, and mobile robot navigation.
+**Key points:**
+- A point in the plane is one complex number, $z = x + iy = re^{i\theta}$
+- To turn, multiply by $e^{i\theta}$. To shift, add. Turns add their angles: $e^{i\alpha} \cdot e^{i\beta} = e^{i(\alpha+\beta)}$
+- The order matters: $z \cdot e^{i\alpha} + \Delta z$ is not $(z + \Delta z) \cdot e^{i\alpha}$
+- Inverse kinematics of a two-link arm gives two solutions, elbow-up and elbow-down
+- A tool path is the wall moved by the cutter radius along the normal
 
-**Key Skills Developed:**
-1. **Apply** complex number mathematics: $z = x + iy = re^{i\theta}$ for elegant 2D transformations
-2. **Compose** rotations and translations: $z' = z \cdot e^{i\alpha} + \Delta z$
-3. **Calculate** forward/inverse kinematics, parametric curves, and collision-free paths
-4. **Generate** waypoints with tool offset compensation and orientation control
+**Formulas:**
+- **Two-link arm:** $z_{end} = L_1 e^{i\theta_1} + L_2 e^{i(\theta_1 + \theta_2)}$
+- **Distance:** $d = |z_1 - z_2|$
 
-**Critical Formulas:**
-- **Complex rotation:** $z' = z \cdot e^{i\theta}$ where $e^{i\theta} = \cos\theta + i\sin\theta$
-- **2D rotation matrix:** $R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$
-- **Distance:** $d = |z_1 - z_2|$ (Euclidean distance in complex form)
-
-**Key Insights:**
-- Rotation composition: e^(iα) · e^(iβ) = e^(i(α+β))
-- Inverse kinematics yields multiple solutions (elbow-up/down)
-- Normal vectors enable tool offset compensation
-
-**Coming Next**: Lesson 3 extends to 3D space with homogeneous transformation matrices, Euler angles, and 6-DOF spatial robot control.
+**Coming next:** [3D Rotation Matrices and Frames](/education/spatial-mechanics/spatial-rotations-transformations/) takes the turn into three dimensions, where the order of two turns also matters. [Euler Angles in Practice](/education/spatial-mechanics/euler-angles-in-practice/) and [Rotation About Any Axis](/education/spatial-mechanics/rotation-about-any-axis/) follow.
 
 
 

@@ -23,65 +23,48 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 
 
-A robotic gripper with two parallel fingers can pick up a box, but it cannot turn a doorknob, thread a needle, or handle objects of unknown shape. Dexterous manipulation requires fingers with multiple joints moving in three dimensions simultaneously, coordinated so they do not fight each other. Modeling these systems means working with spherical joints (3 DOF per joint), universal joints (2 DOF), and kinematic chains where each finger's motion depends on the positions of all the others. In this lesson you will analyze a humanoid robot hand, covering spherical and universal joint kinematics and multi-finger coordination for dexterous manipulation. #SpatialMechanisms #RobotHand #DexterousManipulation
+A gripper with two parallel jaws can lift a box. It cannot turn a door handle, and it cannot hold an egg and a hammer with the same grip. A hand can, because each finger has several joints that turn about more than one axis. Such joints bring two dangers. In certain poses a finger loses a direction of motion. And several fingers on one object can push against each other, or let it slip. In this lesson you model ball joints and universal joints, measure how far one finger joint can point, and see how fingers share the force of a grasp. #SpatialMechanisms #RobotHand #DexterousManipulation
 
 ## Learning Objectives
 
 By the end of this lesson, you will be able to:
 
-1. **Model** spherical joints and universal joints using advanced transformation methods
-2. **Analyze** spatial four-bar mechanisms and higher-order linkage systems
-3. **Design** multi-finger coordination systems for dexterous object manipulation
-4. **Optimize** workspace and singularity avoidance in complex spatial mechanisms
+1. **Model** spherical joints and universal joints with rotation matrices
+2. **Analyze** a spatial four-bar mechanism and count its freedoms
+3. **Design** the force sharing of several fingers with the grasp matrix
+4. **Optimize** the range of a finger joint and keep it away from singular poses
 
 ## Real-World System Problem: Humanoid Robot Hand Design
 
 <InArticleAd />
 
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Humanoid robot hands represent the pinnacle of spatial mechanism complexity, combining multiple fingers with spherical joints, universal connections, and coordinated motion patterns. Achieving human-like dexterity requires sophisticated understanding of advanced spatial kinematics and multi-body coordination.
-</BionicText>
+The hand in this lesson has five fingers. Each finger is a short serial chain of three joints, and the five chains meet at the object they hold. So a grasp is a parallel mechanism built from serial ones.
 
 ### System Description
 
-**Advanced Humanoid Hand Architecture:**
-- **Five Articulated Fingers** (thumb, index, middle, ring, pinky)
-- **Spherical Joint Connections** (metacarpophalangeal joints with 3-DoF motion)
-- **Universal Joint Systems** (interphalangeal joints with 2-DoF motion)
-- **Complex Tendon Networks** (antagonistic actuation systems)
-- **Tactile Sensor Integration** (fingertip force and texture sensing)
-- **Central Neural Controller** (coordinated multi-finger motion planning)
+- **Knuckle (MCP joint):** where the finger meets the palm. It is modelled as a spherical joint, a ball in a socket, with 3 degrees of freedom (DOF, independent motions).
+- **Two finger joints (PIP and DIP):** each is modelled as a universal joint with 2 DOF.
+- **Tendons:** cables that pull the joints, with force sensors in the fingertips.
+
+```text
+ palm        proximal       middle      distal
+ ████──(MCP)──────────(PIP)────────(DIP)──────▶ tip
+      knuckle   45 mm
+       3 DOF           2 DOF       2 DOF
+```
+
+A human finger has fewer freedoms: 2 at the knuckle and 1 at each finger joint. The richer model is used here to practise both joint types.
 
 ### The Advanced Mechanism Challenge
 
-Humanoid hand design involves unprecedented complexity:
-
-:::note[Critical Advanced Mechanism Challenges]
-- **Multi-body coordination** across 20+ degrees of freedom simultaneously  
-- **Spherical joint modeling** with coupled rotational constraints and limitations
-- **Workspace optimization** for maximum object manipulation capability
-- **Singularity management** across multiple interconnected kinematic chains
-- **Force distribution** for stable grasping with redundant actuation systems
-- **Real-time control** of complex spatial mechanism coordination
+:::note[Three problems of a many-jointed hand]
+- **Three turns in one joint.** At one pose the three angles that describe them fail.
+- **Limited pointing range.** Joint limits cut the directions a finger can reach.
+- **Shared load.** Several fingers hold one object, so their forces must balance.
 :::
 
-> **Engineering Question:** How do we analyze and design a 20-DoF humanoid hand with spherical and universal joints to achieve dexterous manipulation while managing workspace constraints and avoiding kinematic singularities?
-
-### Why Advanced Spatial Analysis Matters
-
-**Consequences of Inadequate Advanced Analysis:**
-- **Poor manipulation capability** from suboptimal finger coordination
-- **Kinematic conflicts** between fingers during complex grasps  
-- **Singularity lockup** in critical manipulation configurations
-- **Inefficient workspace utilization** limiting reachable object positions
-- **Control complexity** without systematic kinematic framework
-
-**Benefits of Advanced Spatial Methods:**
-- **Optimal finger design** maximizing manipulation workspace
-- **Systematic coordination** enabling complex multi-finger operations
-- **Predictable behavior** through comprehensive kinematic analysis  
-- **Robust control** with singularity avoidance and graceful degradation
+> **Engineering Question:** How do we model the joints of a robot hand, measure where each finger can point, and share the grasp force without reaching a singular pose?
 
 ## Fundamental Theory: Advanced Joint Modeling
 
@@ -90,173 +73,93 @@ Humanoid hand design involves unprecedented complexity:
 
 ### Spherical Joint Mathematics
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Spherical joints provide three rotational degrees of freedom about a common center point. Unlike simple revolute joints, spherical joints require careful mathematical treatment to handle the coupled nature of three-dimensional rotations and avoid representation singularities.
-</BionicText>
+A spherical joint is a ball in a socket. The ball cannot shift, so only turning remains: 3 DOF about one fixed centre. That turn can be written as numbers in more than one way, and each way has a weak point.
 
 <Card title="Spherical Joint Transformation" icon="document">
-**Three-parameter representation:**
+**Three angles.** Read from left to right: yaw $\gamma$ about z, then pitch $\beta$ about the new y, then roll $\alpha$ about the new x.
+
 $$R_{spherical}(\alpha, \beta, \gamma) = R_z(\gamma) R_y(\beta) R_x(\alpha)$$
 
-**Alternative axis-angle form:**
+**One axis and one angle.** A single turn by $\theta$ about the unit vector $\mathbf{k}$, the Rodrigues formula from [rotation about any axis](/education/spatial-mechanics/rotation-about-any-axis/):
+
 $$R_{spherical}(\mathbf{k}, \theta) = I + \sin \theta [\mathbf{k}]_\times + (1-\cos \theta) [\mathbf{k}]_\times^2$$
 
-**Constraint:** Translation completely constrained, 3 rotational DoF remain
-
-**Physical Meaning:** Spherical joints allow pure rotational motion about three orthogonal axes through a fixed center point, like a ball-and-socket connection.
+$[\mathbf{k}]_\times$ is the $3 \times 3$ matrix that performs the cross product: $[\mathbf{k}]_\times \mathbf{v} = \mathbf{k} \times \mathbf{v}$ for any vector $\mathbf{v}$.
 </Card>
 
-<Tabs>
-  <TabItem label="Euler Parameterization">
-    
-    **ZYX Euler angles for spherical joint:**
-    
-    $$R = R_x(\alpha) R_y(\beta) R_z(\gamma)$$
-    
-    **Joint limits:**
-    - $\alpha$ (roll): ±60° typical for biological joints  
-    - $\beta$ (pitch): ±90° depending on anatomy
-    - $\gamma$ (yaw): ±30° for finger metacarpal joints
-    
-    **Singularity:** When $\beta = \pm 90°$, $\alpha$ and $\gamma$ rotations become indistinguishable
-    
-  </TabItem>
-  <TabItem label="Axis-Angle Method">
-    
-    **Rodriguez formula application:**
-    
-    **Rotation axis:** $\mathbf{k} = [k_x, k_y, k_z]^T$ (unit vector)
-    **Rotation angle:** $\theta \in [0, \pi]$
-    
-    **Advantages:**
-    - No singularities for $\theta \in [0, \pi)$
-    - Intuitive physical interpretation
-    - Efficient composition of rotations
-    
-    **Disadvantage:** Redundant representation (4 parameters for 3 DoF)
-    
-  </TabItem>
-  <TabItem label="Quaternion Approach">
-    **Unit quaternion representation:**
-    
-    Unit quaternions provide a 4-parameter representation: $q = q_0 + q_1\mathbf{i} + q_2\mathbf{j} + q_3\mathbf{k}$
-    
-    **Constraint:** Unit magnitude constraint $|q|^2 = q_0^2 + q_1^2 + q_2^2 + q_3^2 = 1$
-    
-    **Rotation matrix extraction:**
-    
-    Standard quaternion to rotation matrix conversion applies with 3x3 orthogonal matrix output.
-  </TabItem>
-</Tabs>
+| Form | Numbers stored | Weak point |
+|---|---|---|
+| Three Euler angles | 3 | At $\beta = \pm 90^\circ$ the turns $\alpha$ and $\gamma$ are about the same line, so one motion is lost ([gimbal lock](/education/spatial-mechanics/euler-angles-in-practice/)) |
+| Axis and angle | 4 | At $\theta = 0$ the axis is not defined |
+| Unit quaternion $q_0 + q_1\mathbf{i} + q_2\mathbf{j} + q_3\mathbf{k}$ | 4, with $q_0^2 + q_1^2 + q_2^2 + q_3^2 = 1$ | None, but a person cannot read a pose from it |
+
+A controller usually calculates with the quaternion and shows Euler angles to people.
 
 ### Universal Joint Analysis
 
-<Card title="Universal Joint (Hooke's Joint) Kinematics" icon="document">
-**Two-axis rotation system:**
-- **First axis rotation:** $\theta_1$ about fixed axis
-- **Second axis rotation:** $\theta_2$ about perpendicular moving axis  
-- **Coupling constraint:** Second axis orientation depends on first rotation
+A universal joint, or Hooke's joint, is a cross with four arms. Two arms turn in a fork on the first shaft and two in a fork on the second. It allows two turns about two axes that cross at right angles: 2 DOF. It is a spherical joint without the roll.
 
-**Transformation sequence:**
+<Card title="Universal Joint (Hooke's Joint) Kinematics" icon="document">
+**Two turns in a fixed order:** $\theta_1$ about the fixed axis z, then $\theta_2$ about the x axis of the cross, which has moved with the first turn.
+
 $$T_{universal} = R_{z}(\theta_1) R_{x'}(\theta_2)$$
 
-**Physical Meaning:** Universal joints transmit rotation between shafts at varying angles, commonly used in drive trains and robotic wrist mechanisms.
+**Constraints:** the two axes stay at right angles, $\mathbf{z}_1 \cdot \mathbf{x}_2 = 0$, and they meet at one point.
 </Card>
 
-<Tabs>
-  <TabItem label="Kinematic Analysis">
-    
-    **Input-output relationship:**
-    
-    For equal input angular velocities $\omega_1$:
-    $$\omega_2 = \omega_1 \frac{\cos \theta_1}{1 - \sin^2 \theta_1 \sin^2 \alpha}$$
-    
-    Where $\alpha$ is the angle between shaft axes
-    
-    **Velocity fluctuation:** Output speed varies periodically even with constant input
-    
-    **Applications:** Automotive drive shafts, robotic joint connections
-    
-  </TabItem>
-  <TabItem label="Constraint Equations">
-    
-    **Geometric constraints:**
-    
-    1. **Perpendicular axis constraint:** Cross axes remain perpendicular
-    2. **Intersection constraint:** Rotation axes intersect at joint center  
-    3. **Angular limits:** Physical joint limitations prevent full rotation
-    
-    **Mathematical representation:**
-    $$\mathbf{z}_1 · \mathbf{x}_2 = 0$$ (perpendicularity)
-    $$\mathbf{p}_1 = \mathbf{p}_2$$ (common center)
-    
-  </TabItem>
-  <TabItem label="Multi-Joint Systems">
-    
-    **Double universal joint (constant velocity):**
-    
-    Two universal joints in series with intermediate shaft:
-    - Eliminates velocity fluctuation
-    - Maintains constant angular velocity ratio
-    - Used in automotive CV joints
-    
-    **Triple universal joint (spherical equivalent):**
-    - Three universal joints provide 3-DoF rotation
-    - Alternative to spherical joints in some applications
-    - More complex but potentially more robust
-    
-  </TabItem>
-</Tabs>
+When the joint carries rotation between two shafts that are bent by an angle $\delta$, the output speed is not steady. For a steady input speed $\omega_1$ and an input shaft angle $\theta_1$, the output speed $\omega_2$ is
+
+$$\omega_2 = \omega_1 \frac{\cos \delta}{1 - \sin^2 \theta_1 \sin^2 \delta}$$
+
+Twice in each turn the output runs slower than the input, and twice faster. With $\delta = 30^\circ$ the ratio $\omega_2 / \omega_1$ swings between $\cos 30^\circ = 0.866$ and $1 / \cos 30^\circ = 1.155$: an input of 1500 rpm gives 1299 rpm to 1732 rpm.
+
+Two universal joints in series cancel the swing only if both are bent by the same angle and the two forks of the middle shaft lie in one plane, as in a vehicle drive shaft. A finger joint only positions a link, so the swing does not matter there.
 
 ### Spatial Four-Bar Mechanisms
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Spatial four-bar mechanisms extend planar four-bar concepts to three dimensions, creating complex motion patterns impossible with planar linkages. These mechanisms are fundamental building blocks for many robotic finger and limb designs.
-</BionicText>
+A planar four-bar keeps its links in one plane. In a spatial four-bar the two shaft axes are not parallel, so the connecting link needs ball joints. Robot fingers use it to bend two joints with one motor.
 
 <Card title="Spatial Four-Bar Linkage Analysis" icon="document">
-**Four links connected by four spatial joints:**
-- **Ground link:** Fixed reference frame
-- **Input link:** Driven by actuator  
-- **Coupler link:** Intermediate connecting link
-- **Output link:** Provides desired motion
+**Four links in a closed loop:** the ground (fixed), the input link (driven), the coupler (the connecting link) and the output link.
 
-**Closure constraint:**
+**Closure:** the four link vectors, added head to tail around the loop, return to the start.
+
 $$\mathbf{L}_1 + \mathbf{L}_2 + \mathbf{L}_3 + \mathbf{L}_4 = \mathbf{0}$$
-
-**Physical Meaning:** Spatial four-bars can generate complex 3D trajectories and orientations, useful for prosthetic fingers and robotic limbs.
 </Card>
+
+**Count the freedoms.** The usual form has a revolute joint (5 constraints) at each end of the ground link and a spherical joint (3 constraints) at each end of the coupler. With $n = 4$ links, Grübler's equation from [kinematic joints and degrees of freedom](/education/spatial-mechanics/kinematic-joints-degrees-freedom/) gives
+
+$$F = 6(n-1) - \sum c_i = 6(4-1) - 2 \times 5 - 2 \times 3 = 18 - 10 - 6 = 2$$
+
+One of the two is the coupler spinning about its own length, which moves nothing else. One useful freedom remains: turn the input, and the output follows.
 
 ## Application: Humanoid Robot Hand Analysis
 
 <InArticleAd />
 
 
-Let's analyze a complete multi-finger humanoid hand system.
-
 :::note[Problem Statement]
-**Advanced Humanoid Robot Hand Design**
+**Humanoid robot hand**
 
 **What we need to determine:**
-1. **Spherical joint workspace analysis** for optimal finger design  
-2. **Multi-finger coordination kinematics** for stable object grasping
-3. **Singularity avoidance strategies** across all finger configurations
-4. **Force distribution algorithms** for optimal grasp stability
+1. **Pointing range** of the knuckle joint, as a solid angle
+2. **Force sharing** between the fingers, with the grasp matrix
+3. **Singular poses** of one finger and of the whole grasp
+4. **Design rules** for link lengths and joint ranges
 
-**Key Question:** How do we design a 20-DoF humanoid hand that can manipulate objects with human-like dexterity while avoiding kinematic singularities and maintaining force control?
+**Key Question:** How far can one finger point, and how do several fingers hold an object without losing control of it?
 :::
 
 <hr />
 
 **System Parameters:**
-- 5-finger humanoid hand with human-proportioned dimensions
-- **Index finger:** 3 joints (MCP spherical 3-DoF, PIP/DIP universal 2-DoF each) = 7 DoF total
-- **Middle/Ring/Pinky:** Similar structure = 7 DoF each  
-- **Thumb:** 4 joints (CMC spherical 3-DoF, MCP/IP universal 2-DoF each) = 7 DoF
-- **Total DoF:** 5×7 = 35 DoF (limited by tendon coupling to ~20 independent)
-- Workspace requirement: 150 mm sphere around palm center
-- Grasp force capability: **`50 N`** total distributed across fingers
-- **`Precision requirement`**: ±0.1 mm fingertip positioning for manipulation
+- Five fingers of human size
+- **Each finger:** a spherical knuckle (3 DOF) and two universal joints (2 DOF each), so $3 + 2 + 2 = 7$ DOF
+- **Whole hand:** $5 \times 7 = 35$ joint freedoms. The tendons couple some of them, and about 20 are driven independently
+- Proximal phalanx (the first finger bone): $L_1 = 45$ mm
+- Required reach: a sphere of 150 mm around the centre of the palm
+- Grasp force: **`50 N`** in total, shared between the fingers
+- **`Precision requirement`**: $\pm 0.1\ \text{mm}$ at the fingertip
 
 <hr />
 
@@ -272,34 +175,41 @@ Let's analyze a complete multi-finger humanoid hand system.
    **Parameterization using Euler angles:**
    $$R_{MCP}(\alpha, \beta, \gamma) = R_z(\gamma) R_y(\beta) R_x(\alpha)$$
    
+   The joint x-axis lies along the proximal phalanx, as in the theory section (yaw $\gamma$, pitch $\beta$, roll $\alpha$).
+
    **Joint limits:**
-   - $\alpha$ (abduction/adduction): ±20°
-   - $\beta$ (flexion/extension): 0° to 90°  
-   - $\gamma$ (rotation): ±10°
+   - $\gamma$ (abduction/adduction, about z): $\pm 20^\circ$
+   - $\beta$ (flexion/extension, about the new y): $0^\circ$ to $90^\circ$  
+   - $\alpha$ (rotation about the phalanx axis x): $\pm 10^\circ$
 
 2. **Reachable orientation set:**
    
    **Solid angle calculation:**
-   $$\Omega = \int_{\alpha_{\text{min}}}^{\alpha_{\text{max}}} \int_{\beta_{\text{min}}}^{\beta_{\text{max}}} \int_{\gamma_{\text{min}}}^{\gamma_{\text{max}}} \sin \beta \, d\alpha \, d\beta \, d\gamma$$
-   
-   Result: Ω = 0.31 steradians (≈ 1800 square degrees)
+   A solid angle measures a set of directions, as an area on a sphere of radius 1. Its unit is the steradian (sr), and the full sphere is $4\pi = 12.57$ sr. A direction needs two angles, not three. The direction of the phalanx is
+   $$\hat{\mathbf{d}} = R_z(\gamma) R_y(\beta)\, \hat{\mathbf{x}} = (\cos\gamma\cos\beta,\ \sin\gamma\cos\beta,\ -\sin\beta)$$
+   The rotation $\alpha$ turns the phalanx about its own axis and does not change this direction.
 
-3. **Fingertip workspace volume:**
+   The area element on the unit sphere is $d\Omega = \cos\beta \, d\beta \, d\gamma$:
+   $$\Omega = \int_{\gamma_{\text{min}}}^{\gamma_{\text{max}}} \int_{\beta_{\text{min}}}^{\beta_{\text{max}}} \cos \beta \, d\beta \, d\gamma = (\gamma_{\text{max}} - \gamma_{\text{min}})(\sin\beta_{\text{max}} - \sin\beta_{\text{min}})$$
+   $$\Omega = \left(40^\circ \times \frac{\pi}{180^\circ}\right)(\sin 90^\circ - \sin 0^\circ) = 0.698 \times 1 = 0.698 \text{ steradians}$$
    
-   **Proximal phalanx contribution:**
-   Sphere of radius $L_1 = 45$ mm around MCP center
-   
-   **Distal joints contribution:**  
-   Additional workspace expansion from 2-DoF PIP and DIP joints
-   
-   **Total fingertip workspace:** ≈ 65% of theoretical spherical volume
+   Result: $\Omega = 0.698$ steradians ($\approx 2290$ square degrees, $5.6\%$ of the full sphere $4\pi$) ✅
 
-4. **Workspace optimization:**
-   
-   **Condition number minimization:**
-   Adjust joint angle distributions to minimize $\kappa = \sigma_{\text{max}}/\sigma_{\text{min}}$
-   
-   **Isotropy index:** Target κ < 5 for good manipulation capability
+   **Comparison with a cone:** a cone of half-angle $\theta$ covers $\Omega = 2\pi(1 - \cos\theta)$. Setting this equal to $0.698$ gives $\cos\theta = 1 - 0.698/(2\pi) = 0.889$, so $\theta = 27.3^\circ$. The MCP joint points the finger over the same solid angle as a cone of half-angle $27.3^\circ$. ✅
+
+   **Twist range:** in every one of these directions the phalanx can also turn $\pm 10^\circ$ about its own axis. This third freedom is separate and is not part of the solid angle.
+
+3. **Where the fingertip can go:**
+
+   The end of the proximal phalanx stays on a sphere of radius $L_1 = 45$ mm around the knuckle, inside the patch found above. The area of the patch is
+
+   $$\Omega L_1^2 = 0.698 \times 45^2 = 1414\ \text{mm}^2$$ ✅
+
+   The two finger joints carry the fingertip away from this patch, into a volume that a program finds by stepping every joint through its range. The estimate for this hand, about $65\%$ of the sphere that the straight finger could sweep, depends on finger joint limits that are not set here. Treat it as a value to check.
+
+4. **How evenly the fingertip moves:**
+
+   The Jacobian of a finger relates its joint speeds to the fingertip velocity. Its condition number $\kappa = \sigma_{\text{max}}/\sigma_{\text{min}}$, from [matrix methods and link modeling](/education/spatial-mechanics/matrix-methods-link-modeling/), is 1 when the tip moves equally easily in every direction. Aim for $\kappa < 5$.
 
 </Steps>
 
@@ -312,40 +222,41 @@ Let's analyze a complete multi-finger humanoid hand system.
 
 <Steps>
 
-1. **Individual finger kinematics:**
-   
-   **Forward kinematics for finger i:**
+1. **The fingertip of one finger:**
+
+   Multiply the joint matrices of finger $i$ from the palm to the tip. The last column of the product is the fingertip position $\mathbf{p}_i^{hand}$ in the frame of the hand:
+
    $$T_i^{hand} = T_{MCP,i} \cdot T_{PIP,i} \cdot T_{DIP,i} \cdot T_{tip,i}$$
-   
-   **Fingertip position:**
-   $$\mathbf{p}_i^{hand} = T_i^{hand} \begin{bmatrix} 0 \\ 0 \\ 0 \\ 1 \end{bmatrix}$$
 
-2. **Object constraint equations:**
-   
-   **For grasped object with pose $T_{obj}^{hand}$:**
-   Each finger contacts object at specific points:
+2. **Contact with the object:**
+
+   Contact point $i$ is fixed on the object at $\mathbf{p}_{i,contact}^{obj}$. The $4 \times 4$ matrix $T_{obj}^{hand}$ is the pose of the object in the hand frame. Each fingertip must sit on its contact point:
+
    $$\mathbf{p}_i^{hand} = T_{obj}^{hand} \cdot \mathbf{p}_{i,contact}^{obj}$$
-   
-   **Contact normal constraints:**
-   $$\mathbf{n}_i^{hand} = R_{obj}^{hand} \cdot \mathbf{n}_{i,contact}^{obj}$$
 
-3. **Grasp matrix formulation:**
-   
-   **Wrench mapping from finger forces to object:**
-   $$\mathbf{w}_{obj} = G \mathbf{f}_{fingers}$$
-   
-   Where G is 6×n grasp matrix (n = number of contact points)
-   
-   **Grasp matrix structure:**
-   $$G = \begin{bmatrix} I & I & ... & I \\ [\mathbf{p}_1]_× & [\mathbf{p}_2]_× & ... & [\mathbf{p}_n]_× \end{bmatrix}$$
+   When the object moves, every fingertip must follow this equation.
 
-4. **Coordination optimization:**
-   
-   **Minimize internal forces while maintaining grasp:**
+3. **The grasp matrix:**
+
+   A contact force $\mathbf{f}_i$ (N) pushes the object and also turns it. The total force and the total moment are six numbers, together called the wrench $\mathbf{w}$. The grasp matrix $G$ adds the contributions of all contacts:
+
+   $$\mathbf{w}_{obj} = G\, \mathbf{f}_{fingers}, \qquad G = \begin{bmatrix} I & I & ... & I \\ [\mathbf{p}_1]_\times & [\mathbf{p}_2]_\times & ... & [\mathbf{p}_n]_\times \end{bmatrix}$$
+
+   $[\mathbf{p}_i]_\times \mathbf{f}_i = \mathbf{p}_i \times \mathbf{f}_i$ is the moment of force $i$ about the object origin. For $n$ contacts, $G$ has 6 rows and $3n$ columns.
+
+   **Check with a pinch:** finger 1 at $(30, 0, 0)$ mm pushes with $(-10, 0, 0)$ N, and finger 2 at $(-30, 0, 0)$ mm with $(10, 0, 0)$ N. The forces add to zero, and both lie on a line through the origin, so both moments are zero. The wrench is zero: the object is squeezed and does not move. ✅
+
+4. **Sharing the force:**
+
+   $n$ fingers have $3n$ force components and only 6 equations, so many force sets give the same wrench. Take the smallest:
+
    $$\min_{\mathbf{f}} \mathbf{f}^T \mathbf{f} \text{ subject to } G\mathbf{f} = \mathbf{w}_{desired}$$
-   
+
    **Solution:** $\mathbf{f} = G^+ \mathbf{w}_{desired} + (I - G^+ G) \mathbf{z}$
-   Where $G^+$ is Moore-Penrose pseudoinverse
+
+   $G^+ = G^T (G G^T)^{-1}$ is the pseudoinverse, the inverse for a matrix that is not square. The first term is the smallest force set. The second, with any vector $\mathbf{z}$, adds a squeeze like the pinch, which friction needs.
+
+   **Example:** three fingers at $(30, 0, 0)$, $(-15, 26, 0)$ and $(-15, -26, 0)$ mm carry 0.5 kg, a weight of $0.5 \times 9.81 = 4.905$ N. The first term gives each finger $4.905 / 3 = 1.635$ N upward. ✅
 
 </Steps>
 
@@ -358,47 +269,30 @@ Let's analyze a complete multi-finger humanoid hand system.
 
 <Steps>
 
-1. **Individual finger singularities:**
-   
-   **Type 1 - Boundary singularities:**
-   - Joint limits reached: $\theta_i = \theta_{i,\text{max}}$ or $\theta_{i,\text{min}}$
-   - Workspace boundary configurations
-   
-   **Type 2 - Alignment singularities:**  
-   - Joint axes become parallel or antiparallel
-   - Loss of motion in specific directions
+1. **Singular poses of one finger:**
 
-2. **Multi-finger system singularities:**
-   
-   **Grasp singularities:**
-   Grasp matrix G becomes rank deficient:
+   - **At the edge of reach:** a joint is at its limit or the finger is fully straight, and the tip cannot move farther outward.
+   - **Axes in line:** two joint axes come onto one line, the two joints then do the same thing, and one direction is lost. The knuckle at $\beta = 90^\circ$ is this case: the yaw axis and the roll axis are the same line.
+
+2. **Singular grasps:**
+
+   The rank of $G$ is the number of independent wrench directions that the contacts can produce. A grasp is singular when
+
    $$\text{rank}(G) < 6$$
-   
-   **Force closure singularities:**
-   Cannot generate forces/torques in all directions
-   
-   **Coordination singularities:**
-   Fingers interfere with each other's motion
 
-3. **Singularity detection algorithms:**
-   
-   **Condition number monitoring:**
+   The two-finger pinch of Step 2 has rank 5. No force at the two fingertips makes a moment about the line that joins them, so the object can spin about that line. Three point contacts that are not on one line give rank 6. ✅
+
+3. **Detection:**
+
+   In every control cycle, calculate the condition number of each finger's Jacobian $J_i$, and the smallest singular value of $G$. If that value is zero, some wrench cannot be resisted.
+
    $$\kappa_i = \frac{\sigma_{\text{max}}(J_i)}{\sigma_{\text{min}}(J_i)}$$
-   
-   **Grasp quality metrics:**
-   $$Q = \min_{\|\mathbf{w}\|=1} \|\mathbf{f}\|$$ (force ellipsoid analysis)
 
-4. **Avoidance strategies:**
-   
-   **Preventive measures:**
-   - Plan finger motions to avoid singular configurations
-   - Maintain minimum condition number thresholds
-   - Use redundancy for singularity-robust grasping
-   
-   **Recovery methods:**
-   - Detect approaching singularities early
-   - Reconfigure fingers to exit singular regions
-   - Switch to alternative grasp strategies
+4. **Avoidance:**
+
+   - Keep the knuckle some degrees away from $\beta = 90^\circ$.
+   - Hold with three or more contacts that are not on one line.
+   - When $\kappa_i$ rises, move that finger to a new contact point.
 
 </Steps>
 
@@ -411,46 +305,27 @@ Let's analyze a complete multi-finger humanoid hand system.
 
 <Steps>
 
-1. **Individual finger optimization:**
-   
-   **Link length optimization:**
-   Maximize workspace volume subject to constraints:
+1. **Link lengths of one finger:**
+
+   Choose the three link lengths that give the largest reachable volume $V_{workspace}$, with the total length fixed at $L_1 + L_2 + L_3 = L_{total}$:
+
    $$\max_{L_1, L_2, L_3} V_{workspace}$$
-   
-   **Subject to:**
-   - Total finger length constraint: $L_1 + L_2 + L_3 = L_{total}$
-   - Joint limit constraints
-   - Collision avoidance between links
 
-2. **Multi-finger workspace synthesis:**
-   
-   **Common workspace calculation:**
+2. **The space all fingers share:**
+
+   An object can be handled only where the fingers meet. If $W_i$ is the reachable space of finger $i$, the shared space is the part common to all five:
+
    $$W_{common} = \bigcap_{i=1}^{5} W_i$$
-   
-   Where $W_i$ is workspace of finger i
-   
-   **Manipulation workspace:**
-   Region where all fingers can simultaneously reach
 
-3. **Dexterity optimization:**
-   
-   **Dexterity index:**
+3. **A score for dexterity:**
+
+   Sample $n$ poses $\mathbf{q}$ over the workspace and average $1/\kappa$. $D = 1$ is ideal, and $D$ near 0 means that singular poses fill the workspace:
+
    $$D = \frac{1}{n} \sum_{i=1}^{n} \frac{1}{\kappa_i(\mathbf{q})}$$
-   
-   Averaged over workspace discretization
-   
-   **Goal:** Maximize D for uniform manipulation capability
 
-4. **Design parameter optimization:**
-   
-   **Multi-objective optimization:**
+4. **Conflicting aims:**
 
-   - Maximize workspace volume
-   - Maximize dexterity index  
-   - Minimize finger interference
-   - Optimize force transmission
-   
-   **Solution:** Pareto frontier analysis for optimal design trade-offs
+   A larger workspace, a higher $D$ and fewer collisions between fingers pull the design in different directions, and no design is best in all. Compare the designs that cannot gain in one aim without a loss in another.
 
 </Steps>
 
@@ -463,24 +338,21 @@ Let's analyze a complete multi-finger humanoid hand system.
 
 <CardGrid>
   <Card title="Advanced Joint Modeling" icon="approve">
-    **Spherical joints:** 3-DoF rotation with singularity management  
-    **Universal joints:** 2-DoF coupling with velocity analysis  
-    **Complex mechanisms:** Spatial four-bar and higher-order systems  
-    **Status:** Complete advanced joint library
+    **Knuckle range:** 0.698 sr, $5.6\%$ of the sphere  
+    **Same as a cone of half-angle:** $27.3^\circ$  
+    **Singular pose:** $\beta = 90^\circ$, at the flexion limit
   </Card>
-  
+
   <Card title="Multi-Body Coordination" icon="information">
-    **20-DoF system:** Coordinated multi-finger control  
-    **Grasp analysis:** Force distribution optimization  
-    **Workspace synthesis:** Common manipulation volume  
-    **Status:** Systematic coordination framework
+    **Grasp matrix:** 6 rows, $3n$ columns  
+    **Two-finger pinch:** rank 5, the object can spin  
+    **Three fingers, 0.5 kg:** 1.635 N each
   </Card>
-  
+
   <Card title="Performance Optimization" icon="star">
-    **Singularity management:** Detection and avoidance strategies  
-    **Dexterity maximization:** Condition number optimization  
-    **Design synthesis:** Multi-objective optimization  
-    **Status:** Production-ready humanoid hand
+    **Each finger:** keep $\kappa$ below 5  
+    **Whole hand:** work inside the shared space  
+    **Not shown here:** tip accuracy of $\pm 0.1$ mm, which needs a built hand
   </Card>
 </CardGrid>
 
@@ -491,97 +363,15 @@ Let's analyze a complete multi-finger humanoid hand system.
 
 ### Multi-Loop Mechanism Analysis
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Real-world mechanisms often contain multiple closed loops, creating complex constraint relationships. Advanced analysis techniques are required to handle the coupled nature of these systems while maintaining computational efficiency.
-</BionicText>
+A hand that holds an object closes several loops at once: palm, finger, object, next finger, and back to the palm. Go once around any closed loop, multiply the matrices $T_j$ of its joints and links, and you are back where you started. So the product is the identity matrix $I$:
 
-<Tabs>
-  <TabItem label="Loop Closure Analysis">
-    
-    **Independent loop identification:**
-    
-    For mechanism with L loops:
-    1. Identify fundamental loops using graph theory
-    2. Write closure equations for each independent loop
-    3. Solve coupled nonlinear system
-    
-    **Closure constraint:**
-    $$\prod_{j \in loop_i} T_j = I$$ (for each loop i)
-    
-    **Challenges:** Nonlinear, coupled, multiple solutions
-    
-  </TabItem>
-  <TabItem label="Constraint Jacobians">
-    
-    **System-level Jacobian:**
-    
-    $$J_{system} = \begin{bmatrix} J_1 \\ J_2 \\ \vdots \\ J_L \end{bmatrix}$$
-    
-    Where each $J_i$ represents loop i constraints
-    
-    **Rank analysis:**
-    - Full rank: Well-constrained mechanism
-    - Rank deficient: Overconstrained or underconstrained
-    - Condition number: Measure of numerical stability
-    
-  </TabItem>
-  <TabItem label="Solution Methods">
-    
-    **Numerical approaches:**
-    
-    **Newton-Raphson:** Fast convergence for good initial guesses
-    **Continuation methods:** Track solution branches
-    **Genetic algorithms:** Global optimization for multiple solutions
-    **Homotopy methods:** Systematic solution space exploration
-    
-    **Symbolic methods:** Eliminate variables to reduce system size
-    
-  </TabItem>
-</Tabs>
+$$\prod_{j \in loop_i} T_j = I$$
+
+Each independent loop gives one such equation. The loops share joint angles, so the equations are solved together, usually by Newton-Raphson from the last known pose.
 
 ### Advanced Workspace Analysis
 
-<Tabs>
-  <TabItem label="6D Workspace Mapping">
-    
-    **Position-orientation workspace:**
-    
-    For each position, determine achievable orientations:
-    $$\Phi(x,y,z) = \{(\alpha,\beta,\gamma) | \text{inverse kinematics solvable}\}$$
-    
-    **Visualization techniques:**
-    - 3D position workspace with orientation capability indicators
-    - Slice analysis through 6D space
-    - Statistical sampling for large spaces
-    
-  </TabItem>
-  <TabItem label="Dexterity Measures">
-    
-    **Local dexterity metrics:**
-    
-    **Condition number:** $\kappa = \sigma_{\text{max}}/\sigma_{\text{min}}$
-    **Manipulability:** $m = \sqrt{\det(JJ^T)}$
-    **Isotropy index:** $I = \sigma_{\text{min}}/\sigma_{\text{max}}$
-    
-    **Global dexterity:**
-    $$D_{global} = \frac{1}{|W|} \int_W D_{local}(\mathbf{q}) d\mathbf{q}$$
-    
-  </TabItem>
-  <TabItem label="Optimization Algorithms">
-    
-    **Multi-objective workspace optimization:**
-    
-    **Objectives:**
-    - Maximize workspace volume
-    - Maximize average dexterity
-    - Minimize singularity regions
-    - Minimize mechanism complexity
-    
-    **Methods:** NSGA-II, SPEA2, MOGA
-    **Result:** Pareto-optimal design sets
-    
-  </TabItem>
-</Tabs>
+Besides $\kappa$, a common score for one pose is the manipulability $m = \sqrt{\det(JJ^T)}$, the product of all singular values of the Jacobian $J$. It is zero at a singular pose.
 
 ## Design Guidelines for Advanced Mechanisms
 
@@ -590,83 +380,24 @@ Real-world mechanisms often contain multiple closed loops, creating complex cons
 
 ### Spherical Joint Design Principles
 
-:::note[Advanced Joint Design Guidelines]
-1. **Choose appropriate parameterization** based on application requirements and singularity tolerance
-2. **Implement robust singularity detection** with multiple representation backup methods  
-3. **Design for optimal workspace** considering joint limits and collision constraints
-4. **Plan control strategies** that work effectively near singular configurations
-5. **Consider manufacturing constraints** when specifying joint ranges and tolerances
+:::note[Rules for a joint with three turns]
+1. Calculate with a quaternion or a rotation matrix. Use Euler angles only to show a pose to people.
+2. Set the joint limits so that the singular pose is outside the working range, or at its edge.
+3. State the pointing range as a solid angle, and the roll range as a separate number.
+4. Test the control near the singular pose, where small tip motions need large joint motions.
 :::
-
-### Multi-Body System Integration
-
-<Tabs>
-  <TabItem label="Modular Architecture">
-    
-    **Component-based design:**
-    
-    - **Joint modules:** Standardized spherical, universal, and revolute units
-    - **Link modules:** Parametric length and cross-section options  
-    - **Sensor modules:** Integrated position, force, and tactile sensing
-    - **Control modules:** Distributed intelligence for each subsystem
-    
-    **Benefits:** Scalability, maintainability, design reuse
-    
-  </TabItem>
-  <TabItem label="Control Integration">
-    
-    **Hierarchical control architecture:**
-    
-    1. **High-level planning:** Task and trajectory planning
-    2. **Coordination level:** Multi-finger/multi-limb coordination
-    3. **Joint level:** Individual actuator control
-    4. **Safety level:** Emergency stops and collision avoidance
-    
-    **Real-time requirements:** 1 kHz+ control loops for stability
-    
-  </TabItem>
-  <TabItem label="Performance Metrics">
-    
-    **System evaluation criteria:**
-    
-    **Kinematic performance:**
-    - Workspace volume and shape
-    - Dexterity and isotropy measures  
-    - Singularity-free regions
-    
-    **Dynamic performance:**
-    - Bandwidth and response time
-    - Force capability and precision
-    - Energy efficiency
-    
-    **Practical considerations:**
-    - Manufacturing cost and complexity
-    - Maintenance requirements
-    - Reliability and fault tolerance
-    
-  </TabItem>
-</Tabs>
 
 ## Summary and Next Steps
 
 <InArticleAd />
 
 
-In this lesson, you learned to:
+- A spherical joint gives three turns about one centre. Three Euler angles describe them, but fail at $\beta = \pm 90^\circ$.
+- A universal joint gives two turns. Between bent shafts its output speed swings.
+- A pointing range is a solid angle, from two angles. Roll is counted separately.
+- The rank of the grasp matrix shows whether a grasp can resist every load.
 
-1. **Model** spherical joints using multiple parameterization methods with singularity management
-2. **Analyze** universal joints and spatial four-bar mechanisms for complex motion generation  
-3. **Design** multi-finger coordination systems with systematic grasp analysis  
-4. **Optimize** workspace and performance for advanced spatial mechanism applications
-
-**Key Advanced Insights:**
-- Spherical joints require careful singularity management
-- Multi-body systems benefit from systematic coordination frameworks
-- Advanced mechanisms enable unprecedented capability with proper analysis
-
-**Critical Achievement:** Comprehensive framework for analyzing complex spatial mechanisms with multiple advanced joints
-
-**Coming Next**: In Lesson 6, we'll integrate all spatial mechanics concepts into comprehensive computer simulation systems, covering numerical methods, real-time computation, and multi-robot coordination for complex manufacturing applications.
+**Coming next:** [Computer Simulation and System Integration](/education/spatial-mechanics/computer-simulation-integration/) puts these models into a program that steps several robots through time.
 
 
 

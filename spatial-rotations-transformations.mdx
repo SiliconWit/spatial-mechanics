@@ -1,10 +1,10 @@
 ---
-title: "Lesson 3: 3D Rotation Matrices and Spatial Transformations"
-description: "3D rotation matrices, Euler angles, arbitrary axis rotations (decomposition and Rodrigues methods), and homogeneous transformations for robotics and aerospace applications"
+title: "Lesson 3.1: 3D Rotation Matrices and Frames"
+description: "Build the rotation matrix for a turn about the x, y or z axis, test whether a matrix is a true rotation, join a turn and a shift in one 4 by 4 matrix, and chain frames from a camera to a robot base."
 contributors: "sam-macharia,andrew-kibor,jack-kojiro"
 pubDate: 2025-11-21
-tags: ["spatial-mechanics", "3d-rotations", "euler-angles", "rodrigues-formula", "rotation-matrices", "homogeneous-transformations", "gimbal-lock"]
-excerpt: "Explore 3D rotation mathematics: coordinate axis rotations, Euler angle sequences with singularity management, arbitrary axis rotations using decomposition and Rodrigues methods, and 4×4 homogeneous transformations for unified spatial motion."
+tags: ["spatial-mechanics", "3d-rotations", "rotation-matrices", "homogeneous-transformations", "coordinate-frames", "robot-vision"]
+excerpt: "Rotation matrices about the x, y and z axes, the properties that make a matrix a true rotation, 4×4 homogeneous transformations, and the order of composite transformations, worked on a vision-guided robot and a 3-DOF arm."
 heroImage: "https://cdn.siliconwit.com/education/spatial-mechanics/spatial-rotations-transformations-lesson.png"
 ---
 
@@ -23,92 +23,75 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 />
 
 
-
-Describing a 2D rotation takes one number: the angle. Describing a 3D rotation is far harder. Euler angles are intuitive but suffer from gimbal lock, a singularity where two axes align and the system loses a degree of freedom, which is exactly the bug that caused Apollo-era navigation headaches and still crashes drone control loops today. Rotation matrices avoid gimbal lock entirely but require careful composition order, because 3D rotations do not commute (rotating X then Y gives a different result than Y then X). In this lesson you will work through every major 3D rotation representation: coordinate axis rotations, Euler angle sequences, the Rodrigues formula for arbitrary axis rotation, and 4x4 homogeneous transformations, applied to robotic welding, drone gimbals, and satellite attitude control. #3DRotations #EulerAngles #GimbalLock
+A camera above a robot cell is bumped and turns by $45^\circ$. Nothing else moves, yet the robot now reaches 3.83 units away from the part and closes its gripper on air. The robot is not at fault. One stored matrix still describes the old camera. This lesson gives you that matrix: a 3 by 3 block that stores a turn in space, joined to a shift in one 4 by 4 matrix. You will build it for a turn about each axis, test whether a matrix is a true rotation, and chain frames from a camera to a robot base. #3DRotations #RotationMatrices #HomogeneousTransformations
 
 ## Learning Objectives
 
 By the end of this lesson, you will be able to:
 
-1. **Construct** rotation matrices for rotations about coordinate axes and arbitrary vectors
-2. **Apply** Euler angle sequences for systematic 3D orientation representation
-3. **Compose** 4×4 homogeneous transformation matrices for unified spatial motion
-4. **Analyze** transformation sequences understanding order-dependent composition
+1. **Construct** the rotation matrix for a turn about the X, Y or Z axis
+2. **Test** whether a matrix is a true rotation, and invert it by its transpose
+3. **Compose** $4 \times 4$ homogeneous transformation matrices that join a turn and a shift
+4. **Analyze** a sequence of transformations, where the order changes the result
 
 ## Real-World Engineering Challenge: 3D Spatial Orientation Control
 
 <InArticleAd />
 
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Spatial orientation control is fundamental across robotics, aerospace, computer graphics, and automation. From industrial robots manipulating parts with precise tool angles, to spacecraft maintaining attitude in orbit, to animation systems rotating 3D models - all require mathematical frameworks for representing and composing 3D rotations and transformations.
-</BionicText>
+On a flat drawing, one angle fixes how a part is turned. In space, a body can turn about three directions, and the result depends on the order of the turns. A machine that works in space must store an orientation as numbers that it can combine, undo and check.
 
 ### Representative Systems
 
-**3D Spatial Control Applications:**
-- **Industrial Robots** (6-DOF manipulators) - tool orientation for welding, machining, assembly
-- **Aerospace Systems** (satellites, aircraft) - attitude control and orientation tracking
-- **Computer Graphics** (animation, CAD) - 3D object rotation and camera positioning
-- **Motion Capture Systems** (biomechanics, VR) - tracking 3D body segment orientations
-- **Coordinate Measuring Machines** (CMMs) - probe orientation for complex surface inspection
-- **Gimbals and Stabilizers** (cameras, sensors) - maintaining orientation despite platform motion
+- **Industrial robots**: the angle of a tool for welding, machining and assembly
+- **Satellites and aircraft**: the direction in which the vehicle points
+- **Camera gimbals** (mounts driven by motors): a steady camera on a moving platform
+- **Measuring machines and motion capture**: the direction of a probe, the pose of a limb
 
 ### The 3D Rotation Challenge
 
-These systems require precise control of:
-
 :::note[Critical 3D Orientation Requirements]
-- **Orientation representation** using rotation matrices, Euler angles, or quaternions
-- **Composition of rotations** understanding order-dependent matrix multiplication
-- **Singularity management** avoiding gimbal lock and numerical instabilities
-- **Coordinate frame transformations** relating multiple reference frames systematically
-- **Smooth orientation interpolation** for continuous motion and animation
+- **Store an orientation** as numbers that a program can use
+- **Combine turns** in the right order, because the order changes the result
+- **Relate frames.** A frame is a set of three axes fixed to one body, such as a camera, a robot base or a workpiece
+- **Undo a turn or a move** without a long calculation
 :::
 
-> **Engineering Question:** How do we mathematically represent and compose complex 3D orientations in a systematic way that handles singularities and works across diverse applications?
-
-### Why 3D Spatial Mathematics Matters
-
-**Consequences of Poor Mathematical Foundation:**
-- **Orientation errors** from incorrect rotation sequences or coordinate confusion
-- **Gimbal lock** causing loss of degrees of freedom at singular configurations
-- **Numerical instability** from poorly conditioned transformations
-- **Programming complexity** without systematic transformation framework
-- **Limited scalability** to more complex multi-body or hierarchical systems
-
-**Benefits of Systematic 3D Analysis:**
-- **Precise orientation control** using robust mathematical representations
-- **Predictable behavior** through systematic matrix composition rules
-- **Singularity awareness** enabling detection and avoidance strategies
-- **Unified framework** applicable across robotics, aerospace, and graphics
-- **Foundation for advanced topics** (quaternions, screws, differential kinematics)
+> **Engineering Question:** How do we write an orientation and a position in space as one object that we can combine, undo and check?
 
 ## Fundamental Theory: 3D Rotation Mathematics
 
 <InArticleAd />
 
 
+A turn in space is described by the answer to one question: after the turn, where do the three axes of the body point? Write the three answers as three columns and you have a rotation matrix. The rest of this lesson is built on that idea.
+
 ### Basic Rotation Matrices About Coordinate Axes
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-3D rotations are more complex than 2D because rotation order matters and multiple representations exist. Basic rotations about coordinate axes provide the building blocks for all spatial orientations. Following the established axis convention where counterclockwise rotation is positive, we can derive rotation matrices for each coordinate axis. Each rotation transforms a mobile frame (A, B, C) relative to a fixed frame (X, Y, Z).
-</BionicText>
+Every orientation can be reached by turns about the X, Y and Z axes, so the matrices for these three turns are the building blocks. Two frames are used:
+
+- The **fixed frame** (X, Y, Z) does not move.
+- The **mobile frame** (A, B, C) is attached to the body. It starts on top of the fixed frame.
+
+A turn is positive when it is counterclockwise, seen from the positive end of the axis looking toward the origin.
 
 <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
   <TailwindWrapper>
-	![Axes Convention](https://cdn.siliconwit.com/education/spatial-mechanics/axes-convention.svg)
+	![The fixed axes X, Y, Z and the mobile axes A, B, C lying on them, with the positive direction of turning about an axis marked counterclockwise](https://cdn.siliconwit.com/education/spatial-mechanics/axes-convention.svg)
   </TailwindWrapper>
 </div>
+
+Each tab below turns the mobile frame about one fixed axis. The small triangles in each drawing give the new components of a mobile axis from the sine and the cosine of the angle. The three new axes, written as columns, form the matrix.
+
 
 <Tabs>
   <TabItem label="X-Axis Rotation">
 
-    **Rotation about X-axis by angle α:**
+    **Rotation about X-axis by angle $\alpha$:**
 
     <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
       <TailwindWrapper>
-    	![Rotation about X Axis](https://cdn.siliconwit.com/education/spatial-mechanics/rotation-about-x-axis.svg)
+    	![The mobile frame turned by alpha about the X axis, with axes B and C before and after the turn](https://cdn.siliconwit.com/education/spatial-mechanics/rotation-about-x-axis.svg)
       </TailwindWrapper>
     </div>
 
@@ -134,11 +117,11 @@ These systems require precise control of:
 
     | Before | After |
     |--------|-------|
-    | A(1,0,0) | A(1,0,0) |
-    | B(0,1,0) | B(0, cos α, sin α) |
-    | C(0,0,1) | C(0, -sin α, cos α) |
+    | $A(1,0,0)$ | $A(1,0,0)$ |
+    | $B(0,1,0)$ | $B(0, \cos\alpha, \sin\alpha)$ |
+    | $C(0,0,1)$ | $C(0, -\sin\alpha, \cos\alpha)$ |
 
-    <Card title="🔄 X-Axis Rotation Matrix" icon="document">
+    <Card title="X-Axis Rotation Matrix" icon="document">
     $$
     R_x(\alpha) = \begin{bmatrix}
     1 & 0 & 0 \\
@@ -147,17 +130,17 @@ These systems require precise control of:
     \end{bmatrix}
     $$
 
-    **Physical Meaning:** Rotation about X-axis corresponds to "roll" motion - like an aircraft banking left or right. Rotates vectors around the X-axis, leaving X-coordinates unchanged while rotating Y and Z components in the YZ-plane.
+    **Physical meaning:** the X-axis does not move, so the first column and the first row are those of the identity matrix. No X-coordinate changes. The Y and Z parts of every vector turn in the YZ-plane.
     </Card>
 
   </TabItem>
   <TabItem label="Y-Axis Rotation">
 
-    **Rotation about Y-axis by angle β:**
+    **Rotation about Y-axis by angle $\beta$:**
 
     <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
       <TailwindWrapper>
-    	![Rotation about Y Axis](https://cdn.siliconwit.com/education/spatial-mechanics/rotation-about-y-axis.svg)
+    	![The mobile frame turned by beta about the Y axis, with axes A and C before and after the turn](https://cdn.siliconwit.com/education/spatial-mechanics/rotation-about-y-axis.svg)
       </TailwindWrapper>
     </div>
 
@@ -183,11 +166,11 @@ These systems require precise control of:
 
     | Before | After |
     |--------|-------|
-    | A(1,0,0) | A(cos β, 0, -sin β) |
-    | B(0,1,0) | B(0,1,0) |
-    | C(0,0,1) | C(sin β, 0, cos β) |
+    | $A(1,0,0)$ | $A(\cos\beta, 0, -\sin\beta)$ |
+    | $B(0,1,0)$ | $B(0,1,0)$ |
+    | $C(0,0,1)$ | $C(\sin\beta, 0, \cos\beta)$ |
 
-    <Card title="🔄 Y-Axis Rotation Matrix" icon="document">
+    <Card title="Y-Axis Rotation Matrix" icon="document">
     $$
     R_y(\beta) = \begin{bmatrix}
     \cos(\beta) & 0 & \sin(\beta) \\
@@ -196,17 +179,17 @@ These systems require precise control of:
     \end{bmatrix}
     $$
 
-    **Physical Meaning:** Rotation about Y-axis corresponds to "pitch" motion - like an aircraft nose up or down. Rotates vectors around the Y-axis, leaving Y-coordinates unchanged while rotating X and Z components in the XZ-plane.
+    **Physical meaning:** the Y-axis does not move, so the second column and the second row are those of the identity matrix. No Y-coordinate changes. The X and Z parts of every vector turn in the XZ-plane.
     </Card>
 
   </TabItem>
   <TabItem label="Z-Axis Rotation">
 
-    **Rotation about Z-axis by angle γ:**
+    **Rotation about Z-axis by angle $\gamma$:**
 
     <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
       <TailwindWrapper>
-    	![Rotation about Z Axis](https://cdn.siliconwit.com/education/spatial-mechanics/rotation-about-z-axis.svg)
+    	![The mobile frame turned by gamma about the Z axis, with axes A and B before and after the turn](https://cdn.siliconwit.com/education/spatial-mechanics/rotation-about-z-axis.svg)
       </TailwindWrapper>
     </div>
 
@@ -232,11 +215,11 @@ These systems require precise control of:
 
     | Before | After |
     |--------|-------|
-    | A(1,0,0) | A(cos γ, sin γ, 0) |
-    | B(0,1,0) | B(-sin γ, cos γ, 0) |
-    | C(0,0,1) | C(0,0,1) |
+    | $A(1,0,0)$ | $A(\cos\gamma, \sin\gamma, 0)$ |
+    | $B(0,1,0)$ | $B(-\sin\gamma, \cos\gamma, 0)$ |
+    | $C(0,0,1)$ | $C(0,0,1)$ |
 
-    <Card title="🔄 Z-Axis Rotation Matrix" icon="document">
+    <Card title="Z-Axis Rotation Matrix" icon="document">
     $$
     R_z(\gamma) = \begin{bmatrix}
     \cos(\gamma) & -\sin(\gamma) & 0 \\
@@ -245,7 +228,7 @@ These systems require precise control of:
     \end{bmatrix}
     $$
 
-    **Physical Meaning:** Rotation about Z-axis corresponds to "yaw" motion - like an aircraft turning left or right. Rotates vectors around the Z-axis, leaving Z-coordinates unchanged while rotating X and Y components in the XY-plane.
+    **Physical meaning:** the Z-axis does not move, so the third column and the third row are those of the identity matrix. No Z-coordinate changes. The X and Y parts of every vector turn in the XY-plane.
     </Card>
 
   </TabItem>
@@ -253,423 +236,64 @@ These systems require precise control of:
 
 ### Rotation Matrix Properties
 
-<Card title="📐 Essential Rotation Matrix Properties" icon="document">
-**Orthogonality:** $R^T R = I$ (columns are orthonormal vectors)
-**Determinant:** $\det(R) = +1$ (proper rotations, no reflections)
-**Inverse:** $R^{-1} = R^T$ (transpose equals inverse)
-**Composition:** $R_3 R_2 R_1$ applies $R_1$ first, then $R_2$, then $R_3$
+The entries of a matrix can be wrong: a typing mistake, a rounding error, or a calibration that returns a mirror image. Three tests show whether a 3 by 3 matrix is a true rotation, and one of them also gives the inverse at no cost.
 
-**Physical Meaning:** Rotation matrices preserve lengths and angles, representing pure rotations without scaling or reflection in 3D space.
+<Card title="Essential Rotation Matrix Properties" icon="document">
+
+- **Orthogonality:** $R^T R = I$. Here $R^T$ is the transpose (rows and columns exchanged) and $I$ is the identity matrix. In words: each column has length 1, and the columns are at right angles to each other.
+- **Determinant:** $\det(R) = +1$. A value of $-1$ is a mirror image, which no real turn can produce.
+- **Inverse:** $R^{-1} = R^T$. To undo a turn, exchange the rows and the columns.
+- **Composition:** $R_3 R_2 R_1$ applies $R_1$ first, then $R_2$, then $R_3$, when all the turns are about the fixed axes.
+
+**Physical meaning:** a rotation matrix keeps every length and every angle. It turns a body. It does not stretch it or mirror it.
 </Card>
 
 ### 4×4 Homogeneous Transformation Matrices
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Extending the 2D homogeneous coordinate concept to 3D, we use 4×4 matrices to unify rotation and translation into a single mathematical operation. This powerful framework is the foundation for all modern robot kinematics and computer graphics.
-</BionicText>
+A robot hand must be turned and also moved to a place. If the turn is a 3 by 3 matrix and the shift is a separate vector, every link of a chain needs two operations, and it is easy to apply them in the wrong order. One $4 \times 4$ matrix that holds both makes each link one multiplication. The fourth row and the fourth column are called homogeneous coordinates.
 
-<Card title="🎯 Spatial Transformation Matrix" icon="document">
-**General 4×4 transformation:**
-$$T = \begin{bmatrix} R_{3×3} & \mathbf{t}_{3×1} \\ \mathbf{0}_{1×3} & 1 \end{bmatrix}$$
+<Card title="Spatial Transformation Matrix" icon="document">
+**General $4 \times 4$ transformation:**
+$$T = \begin{bmatrix} R_{3\times 3} & \mathbf{t}_{3\times 1} \\ \mathbf{0}_{1\times 3} & 1 \end{bmatrix}$$
 
 **Where:**
-- $R_{3×3}$ = 3×3 rotation matrix
-- $\mathbf{t}_{3×1}$ = 3×1 translation vector
-- $\mathbf{0}_{1×3}$ = [0 0 0] zero vector
-- Last element = 1 (homogeneous coordinate)
+- $R_{3\times 3}$ = $3 \times 3$ rotation matrix
+- $\mathbf{t}_{3\times 1}$ = $3 \times 1$ translation vector
+- $\mathbf{0}_{1\times 3}$ = [0 0 0] zero vector
+- Last element = 1, which keeps the bottom row $[0\ 0\ 0\ 1]$ in every product
 
-**Physical Meaning:** 4×4 matrices unify rotation and translation into single mathematical operation for 3D spatial transformations.
+**To use it:** write a point $(x, y, z)$ with a fourth number 1, as $(x, y, z, 1)$, and multiply. The result is the point turned by $R$ and then shifted by $\mathbf{t}$.
 </Card>
 
 ### Composite 3D Transformations for Robotics
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Real robot control requires precise composition of multiple rotations and translations in 3D space. Understanding the systematic rules for matrix multiplication order is essential for accurate end-effector positioning and complex trajectory programming.
-</BionicText>
+A robot pose is reached by several turns and shifts, one after another. The same steps in a different order end in a different pose, so you need a rule that says where each new matrix is written in the product.
 
-<Card title="🔧 3D Transformation Composition Rules" icon="document">
-**Matrix multiplication is non-commutative - order matters!**
+<Card title="3D Transformation Composition Rules" icon="document">
+**Matrix multiplication does not commute. The order matters.**
 
-**For robot positioning with multiple transformations:**
+1. **Start:** the fixed frame and the mobile frame lie on each other. The matrix is the identity matrix.
+2. **A step about a fixed axis (X, Y, Z):** pre-multiply. Write the new matrix on the left of the current one.
+3. **A step about a mobile axis (A, B, C):** post-multiply. Write the new matrix on the right of the current one.
 
-1. **Initial state:** Fixed and mobile frames are coincident → **Identity matrix**
-2. **Fixed frame operations:** Rotate/translate about fixed axes (X,Y,Z) → **Pre-multiply** current matrix
-3. **Mobile frame operations:** Rotate/translate about mobile axes (A,B,C) → **Post-multiply** current matrix
+**For steps about fixed axes only:** **$H = H_n \cdot  H_{n-1} \cdot  ... \cdot  H_2 \cdot  H_1$**
 
-**General composition:** **$H = H_n · H_{n-1} · ... · H_2 · H_1$**
-
-Where transformations are applied in sequence: H_1 first, H_n last.
+$H_1$ is applied first and $H_n$ last. The matrices are written in the reverse of the order of the motions.
 </Card>
-
-### Euler Angle Representations
-
-<BionicText method="advanced" intensity="medium" class="highlight">
-Euler angles provide an intuitive way to describe 3D orientations using three sequential rotations about coordinate axes. However, different sequences exist and singularities must be carefully managed. Additionally, the terminology (roll, pitch, yaw) depends heavily on which coordinate system convention is being used.
-</BionicText>
-
-:::note[Important: Coordinate System Conventions Matter!]
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-    <img src="https://cdn.siliconwit.com/education/spatial-mechanics/roll-pitch-yaw.gif" alt="Roll, Pitch, and Yaw rotations visualization" style={{ maxWidth: '100%', height: 'auto' }} />
-  </TailwindWrapper>
-</div>
-
-The physical meanings of **roll**, **pitch**, and **yaw** don't change, but **which mathematical axis (X, Y, Z) corresponds to which rotation depends entirely on your coordinate system**. Always verify which coordinate system convention is being used when working with Euler angles! Different fields use different conventions:
-
-**Aerospace/Aviation Convention:**
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-    <img src="https://cdn.siliconwit.com/education/spatial-mechanics/aerospace-aviation-xyz-convention.svg" alt="Roll, Pitch, and Yaw Aerospace Aviation Convention" style={{ maxWidth: '100%', height: 'auto' }} />
-  </TailwindWrapper>
-</div>
-- **Axes:** X = forward (nose), Y = right (wing), Z = down (belly)
-- **Rotations:** Roll = rotation about X (longitudinal), Pitch = rotation about Y (lateral/horizontal), Yaw = rotation about Z (vertical)
-
-**Mathematics/Robotics Convention *(used in this course)*:**
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-    <img src="https://cdn.siliconwit.com/education/spatial-mechanics/math-robotics-xyz-convention.svg" alt="Roll, Pitch, and Yaw Mathematics Robotics Convention" style={{ maxWidth: '100%', height: 'auto' }} />
-  </TailwindWrapper>
-</div>
-- **Axes:** X = right, Y = up, Z = forward
-- **Rotations:** Roll = rotation about Z (longitudinal), Pitch = rotation about X (lateral/horizontal), Yaw = rotation about Y (vertical)
-
-**Key Point:** Roll always means "banking" (rotating around the forward-pointing axis), Pitch means "nodding" (tilting up/down), and Yaw means "turning" (spinning left/right). But which axis is X, Y, or Z depends on your coordinate system!
-
-:::
-
-<Tabs>
-  <TabItem label="ZYX Convention">
-
-    <Card title="🎯 ZYX Euler Angles" icon="document">
-    **Sequential rotations:**
-    1. Rotate γ about Z-axis (Roll in Math/Robotics convention)
-    2. Rotate β about new Y-axis (Yaw in Math/Robotics convention)
-    3. Rotate α about final X-axis (Pitch in Math/Robotics convention)
-
-    **Combined rotation matrix:**
-    $$R_{ZYX}(\gamma, \beta, \alpha) = R_x(\alpha) R_y(\beta) R_z(\gamma)$$
-
-    **Physical Meaning:** Commonly used in robotics and computer graphics. The sequence applies Z rotation first, then Y rotation, then X rotation.
-
-    **Note:** Matrix multiplication order is right-to-left, so $R_z(\gamma)$ is applied first to the vector, then $R_y(\beta)$, then $R_x(\alpha)$.
-    </Card>
-
-  </TabItem>
-  <TabItem label="ZYZ Convention">
-
-    <Card title="🎯 ZYZ Euler Angles (Classical)" icon="document">
-    **Sequential rotations:**
-    1. Rotate γ about Z-axis (first Z rotation)
-    2. Rotate β about new Y-axis (nutation angle)
-    3. Rotate α about final Z-axis (second Z rotation)
-
-    **Combined rotation matrix:**
-    $$R_{ZYZ}(\gamma, \beta, \alpha) = R_z(\alpha) R_y(\beta) R_z(\gamma)$$
-
-    **Physical Meaning:** Classical mechanics convention, particularly useful for:
-    - Gyroscope orientation analysis
-    - Spacecraft attitude control
-    - Systems with natural symmetry about one axis
-
-    **Advantage:** Often more natural for systems with cylindrical or axial symmetry.
-    </Card>
-
-  </TabItem>
-  <TabItem label="Singularity Issues">
-
-    **Gimbal Lock phenomenon:**
-    - Occurs when middle rotation angle reaches critical values
-    - Results in loss of one degree of freedom
-    - Two rotation axes become parallel (aligned)
-    - Mathematical: Jacobian matrix becomes singular
-
-    **ZYX singularity:** β = ±90° (pitch vertical - looking straight up or down)
-    **ZYZ singularity:** β = 0° or 180° (middle Y-rotation collapses)
-
-    **At singularity:**
-    - Cannot uniquely determine all three angles
-    - Small changes in orientation cause large angle changes
-    - Numerical instability in conversions
-
-    **Avoidance strategies:**
-    - Use alternative Euler angle sequences near singularities
-    - Switch between different conventions dynamically
-    - Employ quaternion representations (no singularities)
-    - Plan trajectories to avoid singular configurations
-
-  </TabItem>
-</Tabs>
-
-### Rotation About an Arbitrary Axis Through the Origin
-
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Rotation about an Arbitrary Axes](https://cdn.siliconwit.com/education/spatial-mechanics/arbitrary-axes.svg)
-  </TailwindWrapper>
-</div>
-
-<BionicText method="advanced" intensity="medium" class="highlight">
-Rotation about an arbitrary axis is essential when the rotation cannot be decomposed into simple X, Y, Z rotations. Two primary methods exist: the decomposition approach and Rodrigues' formula. Each has specific advantages depending on the application context.
-</BionicText>
-
-**Problem Setup:** Given a fixed frame OXYZ and an arbitrary rotation axis **V = (x,y,z)** with components **V_x, V_y, V_z**, we need to construct the rotation matrix **R(V,θ)** for rotation angle **θ**.
-
-## Method 1: Decomposition Approach (General Arbitrary Axis Formula)
-
-<InArticleAd />
-
-
-<Card title="🔄 Arbitrary Axis Rotation Strategy" icon="document">
-**Five-step decomposition process:**
-
-1. Rotation by angle **α** about X-axis
-2. Rotation by angle **-β** about Y-axis
-3. Rotation by angle **θ** about Z-axis
-4. Rotation by angle **β** about Y-axis
-5. Rotation by angle **-α** about X-axis
-
-**Matrix composition:** **R(V,θ) = R(x,-α) R(y,β) R(z,θ) R(y,-β) R(x,α)**
-</Card>
-
-**The complete rotation matrix:**
-
-$$
-R(V,θ) = \begin{bmatrix}
-1 & 0 & 0 \\
-0 & \cos\alpha & \sin\alpha \\
-0 & -\sin\alpha & \cos\alpha
-\end{bmatrix}\begin{bmatrix}
-\cos\beta & 0 & \sin\beta \\
-0 & 1 & 0 \\
--\sin\beta & 0 & \cos\beta
-\end{bmatrix}\begin{bmatrix}
-\cos\theta & -\sin\theta & 0 \\
-\sin\theta & \cos\theta & 0 \\
-0 & 0 & 1
-\end{bmatrix}\begin{bmatrix}
-\cos\beta & 0 & -\sin\beta \\
-0 & 1 & 0 \\
-\sin\beta & 0 & \cos\beta
-\end{bmatrix}\begin{bmatrix}
-1 & 0 & 0 \\
-0 & \cos\alpha & -\sin\alpha \\
-0 & \sin\alpha & \cos\alpha
-\end{bmatrix}
-$$
-
-**Geometric relationships:** For unit vector $\|\mathbf{V}\| = 1$:
-
-$$
-\begin{aligned}
-\sin\alpha &= \frac{V_y}{\sqrt{V_y^2+V_z^2}}, \quad \cos\alpha = \frac{V_z}{\sqrt{V_y^2+V_z^2}} \\
-\sin\beta &= V_x, \quad \cos\beta = \sqrt{V_y^2+V_z^2}
-\end{aligned}
-$$
-
-<Card title="⚡ Simplified Arbitrary Axis Formula" icon="star">
-**Final rotation matrix in compact form:**
-
-$$
-R(V,θ) = \begin{bmatrix}
-V_x^2 T + C & V_x V_y T - V_z S & V_x V_z T + V_y S \\
-V_x V_y T + V_z S & V_y^2 T + C & V_y V_z T - V_x S \\
-V_x V_z T - V_y S & V_y V_z T + V_x S & V_z^2 T + C
-\end{bmatrix}
-$$
-
-**Where:** **C = cos θ**, **S = sin θ**, **T = (1 - cos θ)**
-
-**Unit vector components:**
-$$V_x = \frac{x}{\sqrt{x^2+y^2+z^2}}, \quad V_y = \frac{y}{\sqrt{x^2+y^2+z^2}}, \quad V_z = \frac{z}{\sqrt{x^2+y^2+z^2}}$$
-</Card>
-
-**Example:** 90° rotation about V = (2, 2, 2)
-
-<details>
-<summary>**Click to reveal decomposition method calculations**</summary>
-
-<Steps>
-
-1. **Calculate unit vector components:**
-
-   $$V_x = V_y = V_z = \frac{2}{2\sqrt{3}} = \frac{1}{\sqrt{3}} = 0.5774$$
-
-2. **Calculate trigonometric values:**
-
-   $$C = \cos(90°) = 0, \quad S = \sin(90°) = 1, \quad T = 1 - 0 = 1$$
-
-3. **Compute matrix elements using compact formula:**
-
-   $$
-   \begin{aligned}
-   r_{11} &= V_x^2 T + C = (0.5774)^2(1) + 0 = 0.3333 = \frac{1}{3} \\
-   r_{12} &= V_x V_y T - V_z S = (0.5774)(0.5774)(1) - (0.5774)(1) = -0.2440 \\
-   r_{13} &= V_x V_z T + V_y S = (0.5774)(0.5774)(1) + (0.5774)(1) = 0.9107
-   \end{aligned}
-   $$
-
-4. **Final rotation matrix:**
-
-   $$
-   R(V,90°) = \begin{bmatrix}
-   0.333 & -0.244 & 0.911 \\
-   0.911 & 0.333 & -0.244 \\
-   -0.244 & 0.911 & 0.333
-   \end{bmatrix}
-   $$
-
-</Steps>
-
-</details>
-
-:::tip[When to Use Decomposition Approach]
-**Best for:**
-- Hand calculations and analytical derivations
-- Understanding the geometric decomposition
-- Teaching and learning rotation concepts
-- When rotation axis alignment with coordinate axes is important
-
-**Advantages:**
-- Intuitive geometric interpretation
-- Systematic step-by-step process
-- Direct connection to Euler angle concepts
-
-**Disadvantages:**
-- More computationally expensive (multiple matrix multiplications)
-- More complex to implement in code
-:::
-
-## Method 2: Rodrigues' Rotation Formula
-
-<InArticleAd />
-
-
-<BionicText method="advanced" intensity="medium" class="highlight">
-Rodrigues' formula provides a compact, elegant expression for arbitrary axis rotations using matrix exponentials and the skew-symmetric matrix form. This is the preferred method for computational implementations.
-</BionicText>
-
-<Card title="⚡ Rodrigues' Rotation Formula" icon="star">
-**Matrix exponential form:**
-
-$$R(V,θ) = e^{Wθ} = I + \sin(θ) W + (1-\cos(θ)) W^2$$
-
-**Where:**
-- **I** = 3×3 identity matrix
-- **W** = skew-symmetric matrix of unit vector $\hat{V}$
-- **θ** = rotation angle
-
-**Skew-symmetric matrix construction:**
-$$
-W = \begin{bmatrix}
-0 & -V_z & V_y \\
-V_z & 0 & -V_x \\
--V_y & V_x & 0
-\end{bmatrix}
-$$
-
-**Key property:** $W^2 = \hat{V}\hat{V}^T - I$ (outer product minus identity)
-
-**Note:** Rodrigues formula only works for rotations about axes passing through the origin.
-</Card>
-
-**Example:** Same 90° rotation about V = (2, 2, 2) using Rodrigues
-
-<details>
-<summary>**Click to reveal Rodrigues method calculations**</summary>
-
-<Steps>
-
-1. **Unit vector:** $\hat{V} = [0.5774, 0.5774, 0.5774]^T$
-
-2. **Skew-symmetric matrix W:**
-
-   $$
-   W = \begin{bmatrix}
-   0 & -0.5774 & 0.5774 \\
-   0.5774 & 0 & -0.5774 \\
-   -0.5774 & 0.5774 & 0
-   \end{bmatrix}
-   $$
-
-3. **Compute W²:**
-
-   $$
-
-   W^2 = W \cdot W = \begin{bmatrix}
-   -0.667 & 0.333 & 0.333 \\
-   0.333 & -0.667 & 0.333 \\
-   0.333 & 0.333 & -0.667
-   \end{bmatrix}
-   $$
-
-4. **Apply Rodrigues formula:**
-
-   $$R = I + \sin(90°) W + (1-\cos(90°)) W^2$$
-
-   $$R = I + 1 \cdot W + 1 \cdot W^2$$
-
-   $$
-   R = \begin{bmatrix}1&0&0\\0&1&0\\0&0&1\end{bmatrix} + \begin{bmatrix}0&-0.577&0.577\\0.577&0&-0.577\\-0.577&0.577&0\end{bmatrix} + \begin{bmatrix}-0.667&0.333&0.333\\0.333&-0.667&0.333\\0.333&0.333&-0.667\end{bmatrix}
-   $$
-
-   $$
-   R = \begin{bmatrix}
-   0.333 & -0.244 & 0.911 \\
-   0.911 & 0.333 & -0.244 \\
-   -0.244 & 0.911 & 0.333
-   \end{bmatrix}
-   $$  
-   ✅ (same result!)
-
-</Steps>
-
-</details>
-
-:::tip[When to Use Rodrigues Formula]
-**Best for:**
-- Computational implementations (robotics, graphics, simulation)
-- Quaternion-to-matrix conversions
-- Real-time applications requiring efficiency
-- Interpolation between orientations (SLERP)
-
-**Advantages:**
-- Computationally efficient (requires only 2 matrix operations)
-- Elegant mathematical formulation
-- Direct connection to Lie algebra/exponential map theory
-- Easy to implement in code (fewer operations)
-
-**Disadvantages:**
-- Less intuitive geometric interpretation
-- Requires understanding of skew-symmetric matrices
-:::
-
-### Comparison and Method Selection
-
-| Criterion | Decomposition | Rodrigues |
-|-----------|---------------|-----------|
-| **Computational cost** | High (5 matrix mults) | Low (2 matrix ops) |
-| **Code complexity** | Medium | Low |
-| **Geometric intuition** | Excellent | Poor |
-| **Numerical stability** | Good | Excellent |
-| **Best use case** | Education, analysis | Implementation |
-| **Connection to** | Euler angles | Quaternions |
-
-**General recommendation:** Use Rodrigues' formula for all computational work (robot control, graphics engines, simulation). Use decomposition approach for teaching, learning, and analytical derivations.
 
 ## Application 1: Vision-Guided Robotic Pick-and-Place System (Manufacturing Automation)
 
 <InArticleAd />
 
 
-A vision-guided robotic system uses a camera to locate workpieces for automated pick-and-place operations in a manufacturing cell.
+A camera above a manufacturing cell finds each workpiece, and a robot must pick it up. The camera reports where the workpiece is in camera coordinates. The robot can only move in its own base coordinates.
 
 :::note[System Problem Statement]
-- **Configuration:** 6-DOF robot with overhead camera system
+- **Configuration:** a robot with six degrees of freedom (6-DOF, six joints that move independently) and an overhead camera
 - **Task:** Transform workpiece coordinates from camera frame to robot base frame for grasping
 <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
   <TailwindWrapper>
-	![Vision-Guided Robot System](https://cdn.siliconwit.com/education/spatial-mechanics/6-axis-industrial-collaborative-robotic-arm.png)
+	![A six-joint collaborative robot arm of the kind used with an overhead camera](https://cdn.siliconwit.com/education/spatial-mechanics/6-axis-industrial-collaborative-robotic-arm.png)
   </TailwindWrapper>
 </div>
 **What we need to calculate:**
@@ -681,25 +305,36 @@ A vision-guided robotic system uses a camera to locate workpieces for automated 
 **Key Question:** How do we use homogeneous transformations to convert visual detection data into robot grasping commands?
 :::
 
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Vision System Coordinate Frames](https://cdn.siliconwit.com/education/spatial-mechanics/vision-system-frames.png)
-  </TailwindWrapper>
-</div>
-**Given transformation matrices:**
 
-**H₁** = Workpiece position relative to camera:
+The camera sees two things: the workpiece ($H_1$) and the robot base ($H_2$). The robot needs the arrow that the camera does not give, from its own base to the workpiece.
+
+```text
+               ┌──────────┐
+               │  camera  │
+               └──┬────┬──┘
+               H1 │    │ H2
+                  ▼    ▼
+    ┌─────────────┐  ┌────────────┐
+    │  workpiece  │◄─┤ robot base │
+    └─────────────┘  └────────────┘
+    wanted: from robot base to workpiece
+```
+
+
+<Card title="Equivalent System Model" icon="document">
+**Given transformation matrices.** Read $H_{workpiece}^{camera}$ as "the workpiece frame, written in camera coordinates". The left three columns are the turn and the last column is the position.
+
+**$H_1$** = Workpiece position relative to camera:
 $$
 H_1 = H_{workpiece}^{camera} = \begin{bmatrix}
-0 & -1 & 0 & 3\\
+0 & 1 & 0 & 3\\
 1 & 0 & 0 & 5\\
 0 & 0 & -1 & 4\\
 0 & 0 & 0 & 1
 \end{bmatrix}
 $$
 
-**H₂** = Robot base position relative to camera:
+**$H_2$** = Robot base position relative to camera:
 $$
 H_2 = H_{robot}^{camera} = \begin{bmatrix}
 1 & 0 & 0 & -5\\
@@ -723,27 +358,27 @@ $$
 
    $$H^{-1} = \begin{bmatrix} R^\top & -R^\top\mathbf{d} \\ 0 & 1 \end{bmatrix}$$ ✅
 
-2. **Extract rotation and translation from H₂:**
+2. **Extract rotation and translation from $H_2$:**
 
    $$R_2 = \begin{bmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & -1 \end{bmatrix}, \quad \mathbf{d}_2 = \begin{bmatrix} -5 \\ 10 \\ 8 \end{bmatrix}$$
 
-3. **Calculate R₂ᵀ:**
+3. **Calculate $R_2^\top$:**
 
    $$R_2^\top = \begin{bmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$ (symmetric matrix) ✅
 
-4. **Calculate -R₂ᵀd₂:**
+4. **Calculate $-R_2^\top\mathbf{d}_2$:**
 
    $$-R_2^\top\mathbf{d}_2 = -\begin{bmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & -1 \end{bmatrix}\begin{bmatrix} -5 \\ 10 \\ 8 \end{bmatrix} = -\begin{bmatrix} -5 \\ -10 \\ -8 \end{bmatrix} = \begin{bmatrix} 5 \\ 10 \\ 8 \end{bmatrix}$$ ✅
 
-5. **Form H₂⁻¹:**
+5. **Form $H_2^{-1}$:**
 
    $$H_2^{-1} = \begin{bmatrix} 1 & 0 & 0 & 5 \\ 0 & -1 & 0 & 10 \\ 0 & 0 & -1 & 8 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
 
-6. **Verify by multiplication (H₂ · H₂⁻¹ = I):**
+6. **Verify by multiplication ($H_2 \cdot H_2^{-1} = I$):**
 
    $$H_2 \cdot H_2^{-1} = \begin{bmatrix} 1 & 0 & 0 & -5 \\ 0 & -1 & 0 & 10 \\ 0 & 0 & -1 & 8 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 & 5 \\ 0 & -1 & 0 & 10 \\ 0 & 0 & -1 & 8 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
 
-   $$= \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0 & 1 & 0 & 0 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix} = I$$ ✅ Verified!
+   $$= \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0 & 1 & 0 & 0 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix} = I$$ ✅ Verified
 
 </Steps>
 
@@ -764,15 +399,15 @@ $$
 
    $$H_{workpiece}^{robot} = H_2^{-1} \cdot H_1$$ ✅
 
-   **Why?** We need to transform from camera frame to robot base frame (H₂⁻¹), then apply the workpiece-to-camera transform (H₁).
+   **Why?** $H_1$ gives the workpiece in camera coordinates. $H_2^{-1}$ converts camera coordinates into robot base coordinates. The camera frame cancels in the product.
 
 2. **Matrix multiplication:**
 
-   $$H_{workpiece}^{robot} = \begin{bmatrix} 1 & 0 & 0 & 5 \\ 0 & -1 & 0 & 10 \\ 0 & 0 & -1 & 8 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 0 & -1 & 0 & 3 \\ 1 & 0 & 0 & 5 \\ 0 & 0 & -1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+   $$H_{workpiece}^{robot} = \begin{bmatrix} 1 & 0 & 0 & 5 \\ 0 & -1 & 0 & 10 \\ 0 & 0 & -1 & 8 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 0 & 1 & 0 & 3 \\ 1 & 0 & 0 & 5 \\ 0 & 0 & -1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
 
-3. **Compute rotation part (R = R₂⁻¹ · R₁):**
+3. **Compute rotation part ($R = R_2^{-1} \cdot R_1$):**
 
-   $$R = \begin{bmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & -1 \end{bmatrix} \begin{bmatrix} 0 & -1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix} = \begin{bmatrix} 0 & -1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
+   $$R = \begin{bmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & -1 \end{bmatrix} \begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix} = \begin{bmatrix} 0 & 1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
 
 4. **Compute position/translation part:**
 
@@ -792,28 +427,26 @@ $$
 
    **Therefore, the workpiece position is $(8, 5, 4)$ in robot base coordinates** ✅
 
-5. **Complete 4×4 matrix multiplication:**
+5. **Complete $4 \times 4$ matrix multiplication:**
 
-   $$H_{workpiece}^{robot} = \begin{bmatrix} 0 & -1 & 0 & 8 \\ -1 & 0 & 0 & 5 \\ 0 & 0 & 1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+   $$H_{workpiece}^{robot} = \begin{bmatrix} 0 & 1 & 0 & 8 \\ -1 & 0 & 0 & 5 \\ 0 & 0 & 1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
 
 6. **Result interpretation:**
-   - **Position:** Workpiece is at $(8, 5, 4)$ in robot base coordinates
 
-   - **Orientation:** The rotation matrix columns show where each workpiece axis points in robot coordinates:
+   The columns of the rotation part $R$ show where each workpiece axis points in robot coordinates:
 
-   $$R = \begin{bmatrix} 0 & -1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
+   Workpiece X-axis: $R \cdot \begin{bmatrix} 1 \\ 0 \\ 0 \end{bmatrix} = \begin{bmatrix} 0 \\ -1 \\ 0 \end{bmatrix}$, the robot negative Y direction ✅
 
-   Workpiece X-axis: $R \cdot \begin{bmatrix} 1 \\ 0 \\ 0 \end{bmatrix} = \begin{bmatrix} 0 \\ -1 \\ 0 \end{bmatrix}$ → Robot negative Y ✅
+   Workpiece Y-axis: $R \cdot \begin{bmatrix} 0 \\ 1 \\ 0 \end{bmatrix} = \begin{bmatrix} 1 \\ 0 \\ 0 \end{bmatrix}$, the robot positive X direction ✅
 
-   Workpiece Y-axis: $R \cdot \begin{bmatrix} 0 \\ 1 \\ 0 \end{bmatrix} = \begin{bmatrix} -1 \\ 0 \\ 0 \end{bmatrix}$ → Robot negative X ✅
-
-   Workpiece Z-axis: $R \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$ → Robot positive Z (unchanged) ✅
+   Workpiece Z-axis: $R \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$, the robot positive Z direction (unchanged) ✅
 
    **Understanding this rotation:**
    - Since Z-axis is unchanged, the transformation acts only in the XY-plane
-   - Check determinant: $\det(R) = 0 \cdot (0 \cdot 1 - 0 \cdot 0) - (-1) \cdot ((-1) \cdot 1 - 0 \cdot 0) + 0 = 0 + 1(-1) = -1$ ⚠️
-   - **This is NOT a pure rotation** (Pure rotations have det = +1)
-   - **Robot grasping:** End-effector moves to (8, 5, 4) with the orientation specified by R
+   - Check determinant: $\det(R) = 0 \cdot (0 \cdot 1 - 0 \cdot 0) - 1 \cdot ((-1) \cdot 1 - 0 \cdot 0) + 0 = 0 - 1(-1) = +1$ ✅
+   - **This is a pure rotation** ($\det = +1$). It equals $R_z(-90^\circ)$: the workpiece is turned $90^\circ$ clockwise about the robot Z-axis
+   - The given blocks $R_1$ and $R_2$ also have $\det = +1$, so every frame in the chain is right-handed
+   - **Robot grasping:** End-effector moves to $(8, 5, 4)$ with the orientation specified by $R$
 
 </Steps>
 
@@ -828,49 +461,68 @@ $$
 
 1. **Camera rotation scenario:**
 
-   If the camera is rotated 45° about its current Y-axis, we need to determine how this affects the workpiece observation.
+   The camera is rotated $45^\circ$ about its own (current) Y-axis. The workpiece and the robot do not move. Only the frame that measures them moves, so the camera now reports different coordinates for the same workpiece.
 
 2. **Y-axis rotation matrix:**
 
-   $$R_y(45°) = \begin{bmatrix} \cos 45° & 0 & \sin 45° \\ 0 & 1 & 0 \\ -\sin 45° & 0 & \cos 45° \end{bmatrix} = \begin{bmatrix} 0.707 & 0 & 0.707 \\ 0 & 1 & 0 \\ -0.707 & 0 & 0.707 \end{bmatrix}$$ ✅
+   $$R_y(45^\circ) = \begin{bmatrix} \cos 45^\circ & 0 & \sin 45^\circ \\ 0 & 1 & 0 \\ -\sin 45^\circ & 0 & \cos 45^\circ \end{bmatrix} = \begin{bmatrix} 0.707 & 0 & 0.707 \\ 0 & 1 & 0 \\ -0.707 & 0 & 0.707 \end{bmatrix}$$ ✅
 
-3. **New camera transformation:**
+3. **Camera motion as a transformation:**
 
-   $$H_{camera}' = \begin{bmatrix} 0.707 & 0 & 0.707 & 0 \\ 0 & 1 & 0 & 0 \\ -0.707 & 0 & 0.707 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+   The new camera frame, written in the old camera frame, is a pure rotation:
 
-4. **Updated workpiece observation (H₁'):**
+   $$H_{c} = H_{camera'}^{camera} = \begin{bmatrix} 0.707 & 0 & 0.707 & 0 \\ 0 & 1 & 0 & 0 \\ -0.707 & 0 & 0.707 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
 
-   The new workpiece-to-camera relationship becomes:
+   The rotation is about the camera's own axis (a mobile frame operation). By the composition rules, the camera pose is therefore **post-multiplied**: $H_{camera'}^{world} = H_{camera}^{world} \cdot H_c$.
 
-   $$H_1' = H_{camera}' \cdot H_1$$
+4. **Updated workpiece observation ($H_1'$):**
 
-   $$= \begin{bmatrix} 0.707 & 0 & 0.707 & 0 \\ 0 & 1 & 0 & 0 \\ -0.707 & 0 & 0.707 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 0 & -1 & 0 & 3 \\ 1 & 0 & 0 & 5 \\ 0 & 0 & -1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+   The chain rule gives $H_{workpiece}^{camera} = H_{camera'}^{camera} \cdot H_{workpiece}^{camera'}$, that is $H_1 = H_c \cdot H_1'$. Solving for the new observation:
 
-   $$= \begin{bmatrix} 0 & -0.707 & -0.707 & 4.95 \\ 1 & 0 & 0 & 5 \\ 0 & 0.707 & -0.707 & 0.71 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+   $$H_1' = H_c^{-1} \cdot H_1$$
+
+   The frame turned by $+45^\circ$, so the coordinates measured in it turn by $-45^\circ$. The inverse of a pure rotation is its transpose:
+
+   $$H_1' = \begin{bmatrix} 0.707 & 0 & -0.707 & 0 \\ 0 & 1 & 0 & 0 \\ 0.707 & 0 & 0.707 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 0 & 1 & 0 & 3 \\ 1 & 0 & 0 & 5 \\ 0 & 0 & -1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+
+   $$= \begin{bmatrix} 0 & 0.707 & 0.707 & -0.71 \\ 1 & 0 & 0 & 5 \\ 0 & 0.707 & -0.707 & 4.95 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+   **Translation check:** $t_x = 0.707(3) - 0.707(4) = -0.71$, $t_y = 5$, $t_z = 0.707(3) + 0.707(4) = 4.95$
 
 5. **Workpiece position in robot frame (after camera rotation):**
 
-   $$H_{workpiece}^{robot\,new} = H_2^{-1} \cdot H_1'$$
+   **Case A: the old calibration $H_2$ is still used (wrong).**
 
-   $$= \begin{bmatrix} 1 & 0 & 0 & 5 \\ 0 & -1 & 0 & 10 \\ 0 & 0 & -1 & 8 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 0 & -0.707 & -0.707 & 4.95 \\ 1 & 0 & 0 & 5 \\ 0 & 0.707 & -0.707 & 0.71 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+   $$H_{wrong} = H_2^{-1} \cdot H_1'$$
 
-   **Computing the rotation part (R):**
-   - Row 1: $(1)(0) + (0)(1) + (0)(0) = 0$, $(1)(-0.707) + (0)(0) + (0)(0.707) = -0.707$, $(1)(-0.707) + (0)(0) + (0)(-0.707) = -0.707$
-   - Row 2: $(0)(0) + (-1)(1) + (0)(0) = -1$, $(0)(-0.707) + (-1)(0) + (0)(0.707) = 0$, $(0)(-0.707) + (-1)(0) + (0)(-0.707) = 0$
-   - Row 3: $(0)(0) + (0)(1) + (-1)(0) = 0$, $(0)(-0.707) + (0)(0) + (-1)(0.707) = -0.707$, $(0)(-0.707) + (0)(0) + (-1)(-0.707) = 0.707$
+   $$= \begin{bmatrix} 1 & 0 & 0 & 5 \\ 0 & -1 & 0 & 10 \\ 0 & 0 & -1 & 8 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 0 & 0.707 & 0.707 & -0.71 \\ 1 & 0 & 0 & 5 \\ 0 & 0.707 & -0.707 & 4.95 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
 
-   **Computing the translation part (t):**
-   - $t_x = (1)(4.95) + (0)(5) + (0)(0.71) + (5)(1) = 4.95 + 5 = 9.95$
-   - $t_y = (0)(4.95) + (-1)(5) + (0)(0.71) + (10)(1) = -5 + 10 = 5$
-   - $t_z = (0)(4.95) + (0)(5) + (-1)(0.71) + (8)(1) = -0.71 + 8 = 7.29$
+   **Computing the translation part ($t$):**
+   - $t_x = (1)(-0.71) + 5 = 4.29$
+   - $t_y = (-1)(5) + 10 = 5$
+   - $t_z = (-1)(4.95) + 8 = 3.05$
 
-   $$H_{workpiece}^{robot\,new} = \begin{bmatrix} 0 & -0.707 & -0.707 & 9.95 \\ -1 & 0 & 0 & 5 \\ 0 & -0.707 & 0.707 & 7.29 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+   $$H_{wrong} = \begin{bmatrix} 0 & 0.707 & 0.707 & 4.29 \\ -1 & 0 & 0 & 5 \\ 0 & -0.707 & 0.707 & 3.05 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
 
-   **Interpretation:** After the 45° camera rotation, the workpiece appears at position **(9.95, 5, 7.29) mm** in robot base coordinates, with an altered orientation shown by the rotation matrix.
+   The robot would reach for $(4.29, 5, 3.05)$. The true position is still $(8, 5, 4)$. The position error is:
+
+   $$e = \sqrt{(8 - 4.29)^2 + (5 - 5)^2 + (4 - 3.05)^2} = \sqrt{13.76 + 0 + 0.90} = 3.83 \text{ units}$$
+
+   **Case B: the calibration is updated (correct).**
+
+   The robot base is seen from the same rotated camera, so its transformation changes in the same way:
+
+   $$H_2' = H_c^{-1} \cdot H_2 = \begin{bmatrix} 0.707 & 0 & 0.707 & -9.19 \\ 0 & -1 & 0 & 10 \\ 0.707 & 0 & -0.707 & 2.12 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+
+   $$H_{workpiece}^{robot\,new} = (H_2')^{-1} \cdot H_1' = H_2^{-1} \cdot H_c \cdot H_c^{-1} \cdot H_1 = H_2^{-1} \cdot H_1$$
+
+   $$H_{workpiece}^{robot\,new} = \begin{bmatrix} 0 & 1 & 0 & 8 \\ -1 & 0 & 0 & 5 \\ 0 & 0 & 1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+   **Interpretation:** With the updated calibration the camera rotation cancels. The workpiece is still at **$(8, 5, 4)$** in robot base coordinates, with the same orientation as in Step 2. This is expected, because neither the workpiece nor the robot moved.
 
 6. **Practical implication:**
 
-   Camera rotation changes the observed workpiece coordinates. The vision system must be **recalibrated** to maintain accurate robot positioning.
+   Camera rotation changes the observed workpiece coordinates, not the workpiece. If the stored calibration $H_2$ is not updated, the robot misses the part by $3.83$ units. The vision system must be **recalibrated** after any camera movement to maintain accurate robot positioning.
 
 </Steps>
 
@@ -883,19 +535,19 @@ $$
 
 <Steps>
 
-1. **Problem:** A point P(3, 1, 2) is attached to a mobile frame that undergoes:
-   - Rotation of 180° about the Z-axis
-   - Translation of (0, 2, 1)
+1. **Problem:** A point $P(3, 1, 2)$ is attached to a mobile frame that undergoes:
+   - Rotation of $180^\circ$ about the Z-axis
+   - Translation of $(0, 2, 1)$
 
-2. **Z-axis 180° rotation matrix:**
+2. **Z-axis $180^\circ$ rotation matrix:**
 
-   $$R_z(180°) = \begin{bmatrix} \cos 180° & -\sin 180° & 0 \\ \sin 180° & \cos 180° & 0 \\ 0 & 0 & 1 \end{bmatrix} = \begin{bmatrix} -1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
+   $$R_z(180^\circ) = \begin{bmatrix} \cos 180^\circ & -\sin 180^\circ & 0 \\ \sin 180^\circ & \cos 180^\circ & 0 \\ 0 & 0 & 1 \end{bmatrix} = \begin{bmatrix} -1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
 
 3. **Form homogeneous transformation matrix:**
 
    $$H = \begin{bmatrix} -1 & 0 & 0 & 0 \\ 0 & -1 & 0 & 2 \\ 0 & 0 & 1 & 1 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
 
-4. **Apply transformation to point P:**
+4. **Apply transformation to point $P$:**
 
    $$\mathbf{P}' = H \begin{bmatrix} 3 \\ 1 \\ 2 \\ 1 \end{bmatrix} = \begin{bmatrix} -1 & 0 & 0 & 0 \\ 0 & -1 & 0 & 2 \\ 0 & 0 & 1 & 1 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 3 \\ 1 \\ 2 \\ 1 \end{bmatrix}$$
 
@@ -903,28 +555,21 @@ $$
 
 5. **Final coordinates:**
 
-   **P' = (-3, 1, 3)** ✅
+   **$P' = (-3, 1, 3)$** ✅
 
 6. **Physical interpretation:**
-   - X-coordinate: 3 → -3 (flipped by 180° Z-rotation)
-   - Y-coordinate: 1 → -1 (flipped) + 2 (translation) = 1
-   - Z-coordinate: 2 → 2 (unchanged by Z-rotation) + 1 (translation) = 3
+   - X-coordinate: $3 \rightarrow -3$ (flipped by $180^\circ$ Z-rotation)
+   - Y-coordinate: $1 \rightarrow -1$ (flipped) $+\ 2$ (translation) $= 1$
+   - Z-coordinate: $2 \rightarrow 2$ (unchanged by Z-rotation) $+\ 1$ (translation) $= 3$
 
 </Steps>
 
 </details>
 
 :::note[Engineering Insight]
-This application demonstrates **coordinate frame transformation chains** in vision-guided robotics:
+**A calibration belongs to one camera pose.** If the camera moves, every stored matrix that contains the camera frame must be measured again.
 
-1. **Matrix inversion** allows us to reverse transformation relationships (camera→base becomes base→camera)
-2. **Transformation composition** systematically relates multiple coordinate frames (workpiece→camera→base)
-3. **Homogeneous matrices** unify rotation and translation in a single 4×4 operation
-4. **Camera calibration** is critical - any camera movement requires recalculation of all transformations
-
-**Practical Implementation:** Industrial vision systems use **eye-in-hand** (camera on robot) or **eye-to-hand** (camera fixed) configurations. This example shows eye-to-hand, where camera calibration (H₂) must be precise and stable. Camera movement requires **full recalibration** of the transformation chain.
-
-**Real-world consideration:** Vision systems use **feature detection** (edges, corners, patterns) to determine workpiece pose. The transformation mathematics shown here is applied after visual detection to convert pixel coordinates to robot coordinates for grasping.
+**In practice:** a camera fixed to the cell, as here, is called eye-to-hand. A camera carried on the robot arm is called eye-in-hand. The vision software first finds the workpiece in the picture. The matrices of this application then change what the camera reports into a place that the robot can reach.
 :::
 
 ## Application 2: 3-DOF Robot Manipulator Composite Transformations (Assembly Automation)
@@ -932,14 +577,14 @@ This application demonstrates **coordinate frame transformation chains** in visi
 <InArticleAd />
 
 
-A 3-DOF robot manipulator performs a pick-and-place operation requiring composite rotations about multiple axes followed by translation.
+A robot arm with three joints must carry a sensor to a new pose: three turns about three different axes, then a shift. One wrong place in the product of the three matrices puts the sensor in the wrong position.
 
 :::note[System Problem Statement]
-- **Configuration:** 3-DOF articulated robot with revolute joints
+- **Configuration:** an articulated robot with three degrees of freedom (3-DOF). Each joint is revolute, which means that it turns
 - **Task:** Execute precise sequential rotations and translation to position sensor payload
 <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
   <TailwindWrapper>
-	![3-DOF Robot Manipulator](https://cdn.siliconwit.com/education/spatial-mechanics/articulated-robot-arm-604-skilled-group.png)
+	![An industrial articulated robot arm carrying a wide gripper](https://cdn.siliconwit.com/education/spatial-mechanics/articulated-robot-arm-604-skilled-group.png)
   </TailwindWrapper>
 </div>
 **What we need to calculate:**
@@ -952,19 +597,14 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 **Key Question:** How do we systematically compose multiple rotations and verify the mathematical properties of transformation matrices?
 :::
 
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Robot Motion Sequence](https://cdn.siliconwit.com/education/spatial-mechanics/robot-rotation-sequence.png)
-  </TailwindWrapper>
-</div>
+<Card title="Equivalent System Model" icon="document">
 **Given transformation sequence:**
 
-1. **Initial rotation:** 45° about fixed Z-axis
-2. **Second rotation:** 60° about fixed Y-axis
-3. **Third rotation:** 30° about fixed X-axis
-4. **Translation:** (2, 3, 1) units in final coordinate frame
-5. **Sensor point:** P(1, 1, 0) to be transformed
+1. **Initial rotation:** $45^\circ$ about fixed Z-axis
+2. **Second rotation:** $60^\circ$ about fixed Y-axis
+3. **Third rotation:** $30^\circ$ about fixed X-axis
+4. **Translation:** $(2, 3, 1)$ units in final coordinate frame
+5. **Sensor point:** $P(1, 1, 0)$ to be transformed
 </Card>
 
 ### Step 1: Derive Individual Rotation Matrices
@@ -974,35 +614,35 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 
 <Steps>
 
-1. **Z-axis rotation by 45°:**
+1. **Z-axis rotation by $45^\circ$:**
 
-   $$R_z(45°) = \begin{bmatrix} \cos 45° & -\sin 45° & 0 \\ \sin 45° & \cos 45° & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
-
-   **Substituting trigonometric values:**
-   - $\cos 45° = \frac{\sqrt{2}}{2} \approx 0.707$
-   - $\sin 45° = \frac{\sqrt{2}}{2} \approx 0.707$
-
-   $$R_z(45°) = \begin{bmatrix} 0.707 & -0.707 & 0 \\ 0.707 & 0.707 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
-
-2. **Y-axis rotation by 60°:**
-
-   $$R_y(60°) = \begin{bmatrix} \cos 60° & 0 & \sin 60° \\ 0 & 1 & 0 \\ -\sin 60° & 0 & \cos 60° \end{bmatrix}$$
+   $$R_z(45^\circ) = \begin{bmatrix} \cos 45^\circ & -\sin 45^\circ & 0 \\ \sin 45^\circ & \cos 45^\circ & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
 
    **Substituting trigonometric values:**
-   - $\cos 60° = 0.5$
-   - $\sin 60° = \frac{\sqrt{3}}{2} \approx 0.866$
+   - $\cos 45^\circ = \frac{\sqrt{2}}{2} \approx 0.707$
+   - $\sin 45^\circ = \frac{\sqrt{2}}{2} \approx 0.707$
 
-   $$R_y(60°) = \begin{bmatrix} 0.5 & 0 & 0.866 \\ 0 & 1 & 0 \\ -0.866 & 0 & 0.5 \end{bmatrix}$$ ✅
+   $$R_z(45^\circ) = \begin{bmatrix} 0.707 & -0.707 & 0 \\ 0.707 & 0.707 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
 
-3. **X-axis rotation by 30°:**
+2. **Y-axis rotation by $60^\circ$:**
 
-   $$R_x(30°) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos 30° & -\sin 30° \\ 0 & \sin 30° & \cos 30° \end{bmatrix}$$
+   $$R_y(60^\circ) = \begin{bmatrix} \cos 60^\circ & 0 & \sin 60^\circ \\ 0 & 1 & 0 \\ -\sin 60^\circ & 0 & \cos 60^\circ \end{bmatrix}$$
 
    **Substituting trigonometric values:**
-   - $\cos 30° = \frac{\sqrt{3}}{2} \approx 0.866$
-   - $\sin 30° = 0.5$
+   - $\cos 60^\circ = 0.5$
+   - $\sin 60^\circ = \frac{\sqrt{3}}{2} \approx 0.866$
 
-   $$R_x(30°) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.866 & -0.5 \\ 0 & 0.5 & 0.866 \end{bmatrix}$$ ✅
+   $$R_y(60^\circ) = \begin{bmatrix} 0.5 & 0 & 0.866 \\ 0 & 1 & 0 \\ -0.866 & 0 & 0.5 \end{bmatrix}$$ ✅
+
+3. **X-axis rotation by $30^\circ$:**
+
+   $$R_x(30^\circ) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos 30^\circ & -\sin 30^\circ \\ 0 & \sin 30^\circ & \cos 30^\circ \end{bmatrix}$$
+
+   **Substituting trigonometric values:**
+   - $\cos 30^\circ = \frac{\sqrt{3}}{2} \approx 0.866$
+   - $\sin 30^\circ = 0.5$
+
+   $$R_x(30^\circ) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.866 & -0.5 \\ 0 & 0.5 & 0.866 \end{bmatrix}$$ ✅
 
 </Steps>
 
@@ -1015,9 +655,9 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 
 <Steps>
 
-1. **Orthogonality condition:** For a valid rotation matrix R, $R^\top R = I$
+1. **Orthogonality condition:** For a valid rotation matrix $R$, $R^\top R = I$
 
-2. **Verify R_z(45°):**
+2. **Verify $R_z(45^\circ)$:**
 
    $$
    R_z^\top R_z = \begin{bmatrix} 0.707 & 0.707 & 0 \\ -0.707 & 0.707 & 0 \\ 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 0.707 & -0.707 & 0 \\ 0.707 & 0.707 & 0 \\ 0 & 0 & 1 \end{bmatrix}
@@ -1027,9 +667,9 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
    **First row × second column:** $0.707(-0.707) + 0.707(0.707) + 0 = -0.5 + 0.5 = 0$ ✅
    (Continue for all elements...)
 
-   $$R_z^\top R_z = I$$ ✅ Verified!
+   $$R_z^\top R_z = I$$ ✅ Verified
 
-3. **Verify R_y(60°):**
+3. **Verify $R_y(60^\circ)$:**
 
    $$R_y^\top R_y = \begin{bmatrix} 0.5 & 0 & -0.866 \\ 0 & 1 & 0 \\ 0.866 & 0 & 0.5 \end{bmatrix} \begin{bmatrix} 0.5 & 0 & 0.866 \\ 0 & 1 & 0 \\ -0.866 & 0 & 0.5 \end{bmatrix}$$
 
@@ -1038,9 +678,9 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
    - $(2,2): 0 + 1 + 0 = 1$ ✅
    - $(3,3): 0.866^2 + 0 + 0.5^2 = 0.75 + 0.25 = 1$ ✅
 
-   $$R_y^\top R_y = I$$ ✅ Verified!
+   $$R_y^\top R_y = I$$ ✅ Verified
 
-4. **Verify R_x(30°):**
+4. **Verify $R_x(30^\circ)$:**
 
    $$
    R_x^\top R_x = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.866 & 0.5 \\ 0 & -0.5 & 0.866 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.866 & -0.5 \\ 0 & 0.5 & 0.866 \end{bmatrix}
@@ -1051,7 +691,7 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
    - $(2,2): 0.866^2 + 0.5^2 = 0.75 + 0.25 = 1$ ✅
    - $(3,3): 0.5^2 + 0.866^2 = 0.25 + 0.75 = 1$ ✅
 
-   $$R_x^\top R_x = I$$ ✅ Verified!
+   $$R_x^\top R_x = I$$ ✅ Verified
 
 5. **Conclusion:** All three rotation matrices are orthogonal, confirming they are valid rotation transformations.
 
@@ -1070,13 +710,13 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 
    For **extrinsic (fixed-frame) rotations**, rotations are applied from **right to left** in matrix multiplication:
 
-   $$R_{composite} = R_x(30°) \cdot R_y(60°) \cdot R_z(45°)$$
+   $$R_{composite} = R_x(30^\circ) \cdot R_y(60^\circ) \cdot R_z(45^\circ)$$
 
    **Meaning:** Apply Z-rotation first, then Y, then X (all about the original fixed axes) ✅
 
-2. **Step 1: Multiply R_y × R_z:**
+2. **Step 1: Multiply $R_y \times R_z$:**
 
-   $$R_{yz} = R_y(60°) \cdot R_z(45°)$$
+   $$R_{yz} = R_y(60^\circ) \cdot R_z(45^\circ)$$
 
    $$= \begin{bmatrix} 0.5 & 0 & 0.866 \\ 0 & 1 & 0 \\ -0.866 & 0 & 0.5 \end{bmatrix} \begin{bmatrix} 0.707 & -0.707 & 0 \\ 0.707 & 0.707 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
 
@@ -1097,9 +737,9 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 
    $$R_{yz} = \begin{bmatrix} 0.354 & -0.354 & 0.866 \\ 0.707 & 0.707 & 0 \\ -0.612 & 0.612 & 0.5 \end{bmatrix}$$
 
-3. **Step 2: Multiply R_x × R_yz:**
+3. **Step 2: Multiply $R_x \times R_{yz}$:**
 
-   $$R_{composite} = R_x(30°) \cdot R_{yz}$$
+   $$R_{composite} = R_x(30^\circ) \cdot R_{yz}$$
 
    $$= \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.866 & -0.5 \\ 0 & 0.5 & 0.866 \end{bmatrix} \begin{bmatrix} 0.354 & -0.354 & 0.866 \\ 0.707 & 0.707 & 0 \\ -0.612 & 0.612 & 0.5 \end{bmatrix}$$
 
@@ -1133,7 +773,7 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 
 1. **Homogeneous transformation structure:**
 
-   $$H = \begin{bmatrix} R_{3×3} & \mathbf{d} \\ 0\;0\;0 & 1 \end{bmatrix}$$
+   $$H = \begin{bmatrix} R_{3\times 3} & \mathbf{d} \\ 0\;0\;0 & 1 \end{bmatrix}$$
 
    Where $\mathbf{d} = (2, 3, 1)^\top$ is the translation vector ✅
 
@@ -1145,8 +785,8 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
    ✅
 
 3. **Physical meaning:**
-   - **Upper-left 3×3:** Composite rotation (Z→Y→X sequence)
-   - **Upper-right 3×1:** Translation (2, 3, 1)
+   - **Upper-left $3 \times 3$:** Composite rotation (Z, then Y, then X)
+   - **Upper-right $3 \times 1$:** Translation $(2, 3, 1)$
    - **Bottom row:** Homogeneous coordinate (always [0 0 0 1])
 
 </Steps>
@@ -1160,7 +800,7 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 
 <Steps>
 
-1. **Apply transformation to sensor point P(1, 1, 0):**
+1. **Apply transformation to sensor point $P(1, 1, 0)$:**
 
    $$
    \mathbf{P}' = H \begin{bmatrix} 1 \\ 1 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0.354 & -0.354 & 0.866 & 2 \\ 0.918 & 0.306 & -0.25 & 3 \\ -0.177 & 0.884 & 0.433 & 1 \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} 1 \\ 1 \\ 0 \\ 1 \end{bmatrix}
@@ -1201,8 +841,6 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
    **Distance after rotation:**
    $$\|\mathbf{P}_{rot}\| = \sqrt{0^2 + 1.224^2 + 0.707^2} = \sqrt{0 + 1.498 + 0.500} = \sqrt{1.998} \approx 1.414$$ ✅
 
-   **Verification:** The distance $\sqrt{1.998} \approx 1.414 = \sqrt{2}$ matches the original distance, confirming that the rotation matrix preserves distances as expected.
-
 5. **Property confirmation:**
 
    **Theoretical guarantee:** Rotation matrices preserve distances because they are orthogonal: $\|R\mathbf{v}\| = \|\mathbf{v}\|$
@@ -1214,1222 +852,25 @@ A 3-DOF robot manipulator performs a pick-and-place operation requiring composit
 </details>
 
 :::note[Engineering Insight]
-This application demonstrates **composite 3D rotations** for robot manipulator control:
+**Read the product from right to left.** $R_x(30^\circ) \cdot R_y(60^\circ) \cdot R_z(45^\circ)$ turns about the fixed Z-axis first and about the fixed X-axis last. This is the **extrinsic** convention: all turns are about the fixed axes, and the written order is the reverse of the order of the motions.
 
-1. **Sequential rotations** are applied right-to-left in matrix multiplication: $R_x \cdot R_y \cdot R_z$ applies Z first
-2. **Orthogonality verification** ($R^\top R = I$) confirms valid rotation matrices before use
-3. **Homogeneous transformations** unify rotation and translation in a single 4×4 matrix operation
-4. **Distance preservation** is a fundamental property of rotations (orthogonal matrices)
-
-**Matrix Multiplication Order:** The order $R_x(30°) \cdot R_y(60°) \cdot R_z(45°)$ means:
-- **First:** Rotate 45° about the fixed Z-axis
-- **Second:** Rotate 60° about the fixed Y-axis
-- **Third:** Rotate 30° about the fixed X-axis
-
-This is the **extrinsic (fixed-frame) convention** where all rotations are about the original coordinate axes, and the matrix multiplication order is the reverse of the physical rotation sequence.
-
-**Practical Implementation:** Industrial robots use **forward kinematics** to compute end-effector position from joint angles. The mathematics here shows how to:
-- Build individual rotation matrices from joint angles
-- Compose them systematically
-- Add translation offsets
-- Verify mathematical correctness through orthogonality checks
-
-**Real-world consideration:** Actual robot control systems use **quaternions** for interpolation (avoiding gimbal lock) but convert to rotation matrices for final position calculation. The systematic matrix approach shown here is fundamental to all robot motion planning algorithms.
+**In practice:** a robot controller finds the position of its tool from its joint angles in the same way. This is called **forward kinematics**: build one matrix for each joint, multiply them in order, and add the offsets.
 :::
 
-## Application 3: Robotic Welding of Pipe Joints (Manufacturing)
+
+## Summary
 
 <InArticleAd />
 
 
-A 3-axis welding robot must perform orbital welding around a horizontal pipe with the torch perpendicular to the pipe surface at key positions around the weld.
-
-:::note[System Problem Statement]
-- **Configuration:** 3-axis welding robot with welding torch
-- **Workpiece:** 200mm diameter horizontal steel pipe (aligned with X-axis)
-- **Task:** Calculate torch orientation at 4 key waypoints (top, side, bottom, side) around pipe circumference
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Robotic Pipe Welding Setup](https://cdn.siliconwit.com/education/spatial-mechanics/robotic-pipe-welding.png)
-  </TailwindWrapper>
-</div>
-**What we need to calculate:**
-1. **Surface normal vectors** at 4 waypoints around pipe circumference (0°, 90°, 180°, 270°)
-2. **Tool orientation matrices** ensuring torch perpendicularity to surface
-3. **Euler angle sequences** (ZYX convention) for robot controller
-4. **Verification** that torch remains perpendicular to pipe surface
-
-**Key Question:** How do we systematically calculate 3D rotation matrices to maintain torch perpendicularity at different positions around a cylindrical surface?
-:::
-
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Pipe Welding Geometry](https://cdn.siliconwit.com/education/spatial-mechanics/orbital_welding_tool_frames.svg)
-  </TailwindWrapper>
-</div>
-**Given:**
-- **Pipe parameters:** Radius R = 100 mm, horizontal pipe aligned with X-axis
-- **Pipe centerline direction:** $\hat{p} = (1, 0, 0)$ (along X-axis)
-- **Starting point:** θ = 0° at top of pipe (pointing in +Z direction)
-- **Torch requirements:** Torch Z-axis must align with surface normal (pointing radially outward from pipe)
-- **Waypoints:** 4 cardinal points (θ = 0°, 90°, 180°, 270°)
-- **Coordinate system:** YZ-plane is perpendicular to pipe axis
-</Card>
-
-### Step 1: Surface Normal Calculation at Waypoints
-
-<details>
-<summary>**Click to reveal surface normal calculations**</summary>
-
-<Steps>
-
-1. **Understanding the coordinate system and notation:**
-
-   **Coordinate system setup (RIGHT-HANDED):**
-   - The **X-axis** runs horizontally left-to-right (pipe direction)
-   - The **Y-axis** points upward vertically (toward the ceiling)
-   - The **Z-axis** points to the side (imagine lying along X-axis: legs at left, head at right, Z points to your right side)
-   - Alternative Z-axis description: when viewing the XY plane on paper, Z comes **out of the paper** toward you
-   - We look at the pipe's circular cross-section in the **YZ-plane** 
-
-   **Vector notation explained:**
-   - $\hat{x}$, $\hat{y}$, $\hat{z}$ are **unit vectors** (length = 1) pointing along each axis
-   - $\hat{x} = (1, 0, 0)$ means "1 unit in X-direction, 0 in Y, 0 in Z"
-   - $\hat{y} = (0, 1, 0)$ means "0 in X, 1 unit in Y-direction (upward), 0 in Z"
-   - $\hat{z} = (0, 0, 1)$ means "0 in X, 0 in Y, 1 unit in Z-direction (out toward you)"
-   - $\hat{n}$ means "unit normal vector" (perpendicular to the pipe surface, pointing radially outward)
-
-   **Angular position θ convention:**
-   - We define **θ = 0° at the TOP of the pipe** (highest point, where normal points straight up in +Y direction)
-   - θ increases as we rotate **clockwise** when viewing from the left (looking down the pipe in +X direction)
-   - This is a **choice of convention** - we could pick any starting point, but starting at the top is intuitive
-
-2. **Geometric reasoning - where does the normal point?**
-
-   Imagine standing at the left end of the pipe, looking at the circular cross-section in the YZ-plane:
-
-   - **At θ = 0° (top):** Normal points **straight up** → +Y-direction → $\hat{n} = \hat{y} = (0, 1, 0)$
-   - **At θ = 90° (toward you):** Normal points **out of paper** → +Z-direction → $\hat{n} = \hat{z} = (0, 0, 1)$
-   - **At θ = 180° (bottom):** Normal points **straight down** → -Y-direction → $\hat{n} = -\hat{y} = (0, -1, 0)$
-   - **At θ = 270° (away from you):** Normal points **into paper** → -Z-direction → $\hat{n} = -\hat{z} = (0, 0, -1)$
-
-3. **Deriving the formula for surface normal:**
-
-   Looking at the circular cross-section in the YZ-plane, the normal vector rotates around the circle.
-
-   **At angle θ measured clockwise from the top:**
-   - The **vertical component** (Y) starts at 1, decreases: this follows **cosine**
-   - The **Z component** (out of paper) starts at 0, increases: this follows **sine**
-
-   **General formula:**
-   $$\hat{n}(\theta) = \cos\theta \cdot \hat{y} + \sin\theta \cdot \hat{z}$$
-
-   This means: "Mix the up-direction ($\hat{y}$) and out-of-paper direction ($\hat{z}$) using cosine and sine to get the correct angle."
-
-4. **Calculating surface normal at θ = 0° (top of pipe):**
-
-   $$\hat{n}(0°) = \cos(0°) \cdot \hat{y} + \sin(0°) \cdot \hat{z}$$
-
-   **Substitute values:** $\cos(0°) = 1$ and $\sin(0°) = 0$
-
-   $$\hat{n}(0°) = 1 \cdot \hat{y} + 0 \cdot \hat{z} = \hat{y}$$
-
-   **Convert to coordinates:** $\hat{y} = (0, 1, 0)$
-
-   $$\hat{n}(0°) = (0, 1, 0)$$ ✅
-
-   **Interpretation:**
-   - X-component = 0 (doesn't point along pipe)
-   - Y-component = 1 (points straight up!)
-   - Z-component = 0 (no out-of-paper component)
-
-5. **Calculating surface normal at θ = 90° (side toward you):**
-
-   $$\hat{n}(90°) = \cos(90°) \cdot \hat{y} + \sin(90°) \cdot \hat{z}$$
-
-   **Substitute values:** $\cos(90°) = 0$ and $\sin(90°) = 1$
-
-   $$\hat{n}(90°) = 0 \cdot \hat{y} + 1 \cdot \hat{z} = \hat{z}$$
-
-   **Convert to coordinates:** $\hat{z} = (0, 0, 1)$
-
-   $$\hat{n}(90°) = (0, 0, 1)$$ ✅
-
-   **Interpretation:**
-   - X-component = 0 (doesn't point along pipe)
-   - Y-component = 0 (no vertical component)
-   - Z-component = 1 (points out of paper toward you!)
-
-6. **General formula in coordinate form:**
-
-   $$\hat{n}(\theta) = \cos\theta \cdot (0,1,0) + \sin\theta \cdot (0,0,1) = (0, \cos\theta, \sin\theta)$$
-
-   Written as a column vector:
-   $$\hat{n}(\theta) = \begin{bmatrix} 0 \\ \cos\theta \\ \sin\theta \end{bmatrix}$$ ✅
-
-7. **All 4 waypoint normal vectors:**
-
-   | Point | θ (°) | Calculation | n_x | n_y | n_z | Physical Direction | \|n\| |
-   |-------|-------|-------------|---------|---------|---------|-------------------|-------|
-   | 0 | 0 | (0, cos 0°, sin 0°) | 0 | 1 | 0 | Top (+Y) | 1.000 ✅ |
-   | 1 | 90 | (0, cos 90°, sin 90°) | 0 | 0 | 1 | Side (+Z, toward you) | 1.000 ✅ |
-   | 2 | 180 | (0, cos 180°, sin 180°) | 0 | -1 | 0 | Bottom (-Y) | 1.000 ✅ |
-   | 3 | 270 | (0, cos 270°, sin 270°) | 0 | 0 | -1 | Side (-Z, away) | 1.000 ✅ |
-
-</Steps>
-
-</details>
-
-### Step 2: Tool Orientation Matrix Construction
-
-<details>
-<summary>**Click to reveal orientation matrix calculations**</summary>
-
-<Steps>
-
-1. **What is a "tool frame" and why do we need it?**
-
-   **The welding torch has its own coordinate system** attached to it:
-   - The torch must point perpendicular to the pipe surface (to make a good weld)
-   - We need to describe which way the torch is pointing in 3D space
-   - We do this by defining three perpendicular axes attached to the torch
-
-   **Tool frame axis definitions:**
-   - **Z-axis (torch tip direction):** Points where the torch is aimed - must align with surface normal $\hat{n}(\theta)$ to be perpendicular to pipe
-   - **X-axis (torch advance direction):** Points along the welding direction - tangent to the pipe circumference (direction torch moves around the circle in the YZ plane)
-   - **Y-axis (pipe axis direction):** Points along the pipe axis $(1, 0, 0)$ - calculated automatically to complete a right-handed coordinate system
-
-   **Why these choices?**
-   - Z-axis MUST be perpendicular to the pipe (required for welding)
-   - X-axis tangent to the circumference because the torch moves AROUND the pipe (orbital welding in the YZ plane)
-   - Y-axis points along the pipe axis to complete the right-handed coordinate system
-
-2. **Tool orientation at θ = 0° (top of pipe):**
-
-   **What we know:**
-   - At the top, the surface normal points straight up: $\hat{n}(0°) = (0, 1, 0)$
-   - This means the torch must point upward too
-   - The torch moves around the circumference (orbital welding)
-
-   **Building the tool frame step-by-step:**
-
-   **Step 2a: Z-axis (where torch points):**
-   - Torch must be perpendicular to pipe surface
-   - At top of pipe, this means pointing upward (in +Y direction): $\mathbf{z}_{tool} = (0, 1, 0)$ ✅
-
-   **Step 2b: X-axis (welding direction - tangent to circle):**
-   - The torch moves around the pipe circumference in the YZ plane
-   - At the top (θ = 0°), moving clockwise when viewed from the left means moving in the +Z direction
-   - The tangent vector is: $\mathbf{x}_{tool} = (0, -\sin 0°, \cos 0°) = (0, 0, 1)$ ✅
-
-   **Step 2c: Y-axis (complete the frame):**
-   - Must be perpendicular to both X and Z axes
-   - We use the **cross product**: $\mathbf{y}_{tool} = \mathbf{z}_{tool} \times \mathbf{x}_{tool}$
-
-   **Cross product calculation:**
-   $$\mathbf{y}_{tool} = (0, 1, 0) \times (0, 0, 1)$$
-
-   Using cross product formula: $(a_1, a_2, a_3) \times (b_1, b_2, b_3) = (a_2 b_3 - a_3 b_2, a_3 b_1 - a_1 b_3, a_1 b_2 - a_2 b_1)$
-
-   $$= (1 \cdot 1 - 0 \cdot 0, 0 \cdot 0 - 0 \cdot 1, 0 \cdot 0 - 1 \cdot 0) = (1, 0, 0)$$ ✅
-
-   **Step 2d: Build the rotation matrix:**
-   - A rotation matrix has the tool frame axes as its **columns**
-   - Format: $R = [\mathbf{x}_{tool} | \mathbf{y}_{tool} | \mathbf{z}_{tool}]$ (three column vectors side-by-side)
-
-   $$
-   R_{tool}(0°) = \begin{bmatrix}
-   \text{x-axis} & \text{y-axis} & \text{z-axis} \\
-   0 & 1 & 0 \\
-   0 & 0 & 1 \\
-   1 & 0 & 0
-   \end{bmatrix}
-   $$
-
-   **Physical meaning:** At the top of the pipe, the torch points upward (+Y), moves around the circumference toward +Z, with Y-axis pointing along the pipe (+X). ✅
-
-3. **Tool orientation at θ = 90° (side toward you):**
-
-   **What we know:**
-   - At the side, the surface normal points out toward you: $\hat{n}(90°) = (0, 0, 1)$
-   - This means the torch must point toward you
-   - The torch continues moving around the circumference
-
-   **Building the tool frame:**
-
-   **Step 3a: Z-axis (where torch points):**
-   - Must point toward you (in +Z direction): $\mathbf{z}_{tool} = (0, 0, 1)$ ✅
-
-   **Step 3b: X-axis (welding direction - tangent to circle):**
-   - At θ = 90°, the tangent to the circle points downward (in -Y direction)
-   - The tangent vector is: $\mathbf{x}_{tool} = (0, -\sin 90°, \cos 90°) = (0, -1, 0)$ ✅
-
-   **Step 3c: Y-axis (cross product):**
-   $$\mathbf{y}_{tool} = \mathbf{z}_{tool} \times \mathbf{x}_{tool} = (0, 0, 1) \times (0, -1, 0)$$
-   $$= (0 \cdot 0 - 1 \cdot (-1), 1 \cdot 0 - 0 \cdot 0, 0 \cdot (-1) - 0 \cdot 0) = (1, 0, 0)$$ ✅
-
-   **Step 3d: Build the rotation matrix:**
-   $$
-   R_{tool}(90°) = \begin{bmatrix}
-   0 & 1 & 0 \\
-   -1 & 0 & 0 \\
-   0 & 0 & 1
-   \end{bmatrix}
-   $$
-
-   **Physical meaning:** At θ = 90°, the torch points toward you (+Z), moves downward around the circumference (-Y), with Y-axis pointing along the pipe (+X). ✅
-
-4. **Complete the other waypoints (θ = 180° and 270°):**
-
-   Following the same process for the bottom and other side:
-
-   **At θ = 180° (bottom):**
-   - Surface normal: $\hat{n}(180°) = (0, -1, 0)$ (points down)
-   - Z-axis: $(0, -1, 0)$
-   - X-axis (tangent): $(0, -\sin 180°, \cos 180°) = (0, 0, -1)$ (motion in -Z direction)
-   - Y-axis: $(0, -1, 0) \times (0, 0, -1) = (1, 0, 0)$
-
-   **Rotation matrix:**
-   $$R_{tool}(180°) = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & -1 \\ -1 & 0 & 0 \end{bmatrix}$$
-
-   **At θ = 270° (away from you):**
-   - Surface normal: $\hat{n}(270°) = (0, 0, -1)$ (points away)
-   - Z-axis: $(0, 0, -1)$
-   - X-axis (tangent): $(0, -\sin 270°, \cos 270°) = (0, 1, 0)$ (motion in +Y direction, upward)
-   - Y-axis: $(0, 0, -1) \times (0, 1, 0) = (1, 0, 0)$
-
-   **Rotation matrix:**
-   $$R_{tool}(270°) = \begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$
-
-5. **Summary table of all 4 waypoints:**
-
-   | θ (°) | Position | Torch Points | X-axis (tangent) | Y-axis (pipe) | Z-axis (normal) | R_tool (3×3 matrix) |
-   |-------|----------|--------------|------------------|---------------|-----------------|---------------------|
-   | 0 | Top | Up (+Y) | (0,0,1) | (1,0,0) | (0,1,0) | $\begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ 1 & 0 & 0 \end{bmatrix}$ |
-   | 90 | Side | Toward you (+Z) | (0,-1,0) | (1,0,0) | (0,0,1) | $\begin{bmatrix} 0 & 1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$ |
-   | 180 | Bottom | Down (-Y) | (0,0,-1) | (1,0,0) | (0,-1,0) | $\begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & -1 \\ -1 & 0 & 0 \end{bmatrix}$ |
-   | 270 | Side | Away (-Z) | (0,1,0) | (1,0,0) | (0,0,-1) | $\begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$ |
-
-6. **Important pattern to recognize:**
-
-   **Look at the second column** of all the matrices - it's always $(1, 0, 0)$!
-   - This is the tool Y-axis, which always points along the pipe X-axis
-   - This column never changes because the pipe axis remains fixed in world coordinates
-
-   **The key insight:**
-   - All these matrices represent rotations where the pipe axis direction (Y-axis of tool frame) remains constant
-   - The torch rotates around the pipe circumference while maintaining perpendicularity
-   - The first column (X-axis) traces out the tangent to the circular path
-   - The third column (Z-axis) traces out the normal vector around the circle
-
-   **Physical interpretation:**
-   - The torch moves in a circular path in the YZ plane (perpendicular to the pipe)
-   - At each position, the torch points radially outward (perpendicular to surface)
-   - The torch advance direction is always tangent to the circle (direction of motion)
-   - The Y-axis of the tool always aligns with the pipe, making programming simpler
-
-</Steps>
-
-</details>
-
-### Step 3: Euler Angle Extraction (ZYX Convention)
-
-<details>
-<summary>**Click to reveal Euler angle extraction**</summary>
-
-<Steps>
-
-1. **What are Euler angles and why do we need them?**
-
-   **The problem:**
-   - We have rotation matrices that describe the torch orientation
-   - But robot controllers don't understand matrices directly
-   - They need **three simple rotation angles**: pitch, yaw, and roll
-
-   **What are Euler angles?**
-   - **Pitch (α):** Rotation about X-axis
-   - **Yaw (β):** Rotation about Y-axis
-   - **Roll (γ):** Rotation about Z-axis
-
-   **ZYX convention** means: apply rotations in order Z (roll), then Y (yaw), then X (pitch)
-
-   **Note:** This naming convention matches our coordinate system where the pipe is along X, and we rotate around it.
-
-2. **The extraction formulas (you don't need to memorize these!):**
-
-   Given rotation matrix $R = \begin{bmatrix} r_{11} & r_{12} & r_{13} \\ r_{21} & r_{22} & r_{23} \\ r_{31} & r_{32} & r_{33} \end{bmatrix}$:
-
-   These formulas extract the angles by looking at specific matrix elements:
-   - **Yaw (β):** $\beta = \arcsin(-r_{31})$ (looks at position row 3, column 1)
-   - **Pitch (α):** $\alpha = \arctan2(r_{32}, r_{33})$ (looks at positions row 3, columns 2 & 3)
-   - **Roll (γ):** $\gamma = \arctan2(r_{21}, r_{11})$ (looks at positions rows 2 & 1, column 1)
-
-   **Don't worry about deriving these** - they come from the ZYX rotation sequence definition. Just know how to use them!
-
-   **Important:** When $|r_{31}| = 1$, we encounter a **gimbal lock singularity** where pitch and roll become ambiguous.
-
-3. **Extracting Euler angles at θ = 0° (top of pipe):**
-
-   **Our rotation matrix:**
-   $$R_{tool}(0°) = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ 1 & 0 & 0 \end{bmatrix}$$
-
-   **Labeling the elements:**
-   $$R = \begin{bmatrix} r_{11}=0 & r_{12}=1 & r_{13}=0 \\ r_{21}=0 & r_{22}=0 & r_{23}=1 \\ r_{31}=1 & r_{32}=0 & r_{33}=0 \end{bmatrix}$$
-
-   **Calculating yaw:**
-   $$\beta = \arcsin(-r_{31}) = \arcsin(-1) = -90°$$ ⚠️
-
-   **Gimbal lock detected!** When $|r_{31}| = 1$, we have a singularity. At this configuration, pitch and roll rotations become geometrically equivalent, so we set $\gamma = 0$ by convention and solve for $\alpha$:
-
-   For gimbal lock at $\beta = -90°$:
-   $$\alpha = \arctan2(-r_{12}, r_{22}) = \arctan2(-1, 0) = -90°$$
-
-   **Result:** (pitch, yaw, roll) = (-90°, -90°, 0°)
-
-   **Physical meaning:** This is a singular configuration where multiple angle combinations produce the same orientation. The robot controller must handle this carefully.
-
-4. **Extracting Euler angles at θ = 90° (side toward you):**
-
-   **Our rotation matrix:**
-   $$R_{tool}(90°) = \begin{bmatrix} 0 & 1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
-
-   **Labeling the elements:**
-   $$R = \begin{bmatrix} r_{11}=0 & r_{12}=1 & r_{13}=0 \\ r_{21}=-1 & r_{22}=0 & r_{23}=0 \\ r_{31}=0 & r_{32}=0 & r_{33}=1 \end{bmatrix}$$
-
-   **Calculating yaw:**
-   $$\beta = \arcsin(-r_{31}) = \arcsin(0) = 0°$$ ✅
-
-   **Calculating pitch:**
-   $$\alpha = \arctan2(r_{32}, r_{33}) = \arctan2(0, 1) = 0°$$ ✅
-
-   **Calculating roll:**
-   $$\gamma = \arctan2(r_{21}, r_{11}) = \arctan2(-1, 0) = -90°$$ ✅
-
-   **Result:** (pitch, yaw, roll) = (0°, 0°, -90°)
-
-   **Physical meaning:** A pure roll of -90° about the Z-axis. The torch points toward you at the side of the pipe.
-
-5. **What about gimbal lock (singularities)?**
-
-   **The danger zone:** If yaw β = ±90°, the formulas break down (gimbal lock!)
-
-   **Checking for gimbal lock:**
-   - Singularity happens when $|r_{31}| = 1$
-   - At θ = 0°: $r_{31} = 1$ → **Gimbal lock!** ⚠️
-   - At θ = 90°: $r_{31} = 0$ → Safe ✅
-   - At θ = 180°: $r_{31} = -1$ → **Gimbal lock!** ⚠️
-   - At θ = 270°: $r_{31} = 0$ → Safe ✅
-
-   **Why do we have gimbal lock?**
-   - At the top and bottom of the pipe, the yaw angle reaches ±90°
-   - At these positions, pitch and roll rotations become geometrically equivalent
-   - Robot controllers must use alternative parameterizations (like quaternions) or avoid these exact positions
-   - For practical welding, we can offset slightly from the exact top/bottom to avoid singularities
-
-6. **Summary: Euler angles for all 4 waypoints:**
-
-   Calculating for the remaining two waypoints (θ = 180° and 270°) using the same formulas:
-
-   **At θ = 180°:** $R = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & -1 \\ -1 & 0 & 0 \end{bmatrix}$, $r_{31} = -1$ → Gimbal lock at $\beta = 90°$
-
-   Setting $\gamma = 0$: $\alpha = \arctan2(r_{12}, r_{22}) = \arctan2(1, 0) = 90°$
-
-   Result: (pitch, yaw, roll) = (90°, 90°, 0°)
-
-   **At θ = 270°:** $R = \begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$, $r_{31} = 0$ → No singularity
-
-   $\beta = 0°$, $\alpha = \arctan2(0, -1) = 180°$, $\gamma = \arctan2(1, 0) = 90°$
-
-   Result: (pitch, yaw, roll) = (180°, 0°, 90°)
-
-   | Point | θ (°) | Position | Pitch α (°) | Yaw β (°) | Roll γ (°) | Robot Command | Singular? |
-   |-------|-------|----------|-------------|-----------|------------|---------------|-----------|
-   | 0 | 0 | Top | -90 | -90 | 0 | Avoid (gimbal lock) | Yes ⚠️ |
-   | 1 | 90 | Side (+Z) | 0 | 0 | -90 | "Roll -90°" | No ✅ |
-   | 2 | 180 | Bottom | 90 | 90 | 0 | Avoid (gimbal lock) | Yes ⚠️ |
-   | 3 | 270 | Side (-Z) | 180 | 0 | 90 | "Pitch 180°, Roll 90°" | No ✅ |
-
-   **The key insight:**
-   - **Gimbal lock occurs at top and bottom** (θ = 0° and 180°) where yaw = ±90°
-   - At the sides (θ = 90° and 270°), the configuration is non-singular
-   - In practice, start welding from θ = 90° and avoid passing through exact top/bottom
-   - Robot motion planning must account for these singularities in the workspace
-
-</Steps>
-
-</details>
-
-### Step 4: Verification - Torch Perpendicularity Check
-
-<details>
-<summary>**Click to reveal verification calculations**</summary>
-
-<Steps>
-
-1. **Verification method:**
-
-   For each waypoint, verify that the torch Z-axis (third column of rotation matrix) equals the surface normal.
-
-2. **Waypoint θ = 0° (top of pipe):**
-
-   **Expected:** Surface normal $\hat{n}(0°) = (0, 1, 0)$ (pointing up)
-
-   **From rotation matrix:** $R_{tool}(0°) = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ 1 & 0 & 0 \end{bmatrix}$, third column $= (0, 1, 0)$ ✅
-
-   **Torch perpendicularity:** $\hat{n}(0°) \cdot \mathbf{z}_{tool} = (0,1,0) \cdot (0,1,0) = 1.0$ ✅ (perfect alignment)
-
-3. **Waypoint θ = 90° (side toward you):**
-
-   **Expected:** Surface normal $\hat{n}(90°) = (0, 0, 1)$ (pointing toward you)
-
-   **From rotation matrix:** $R_{tool}(90°) = \begin{bmatrix} 0 & 1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$, third column $= (0, 0, 1)$ ✅
-
-   **Torch perpendicularity:** $\hat{n}(90°) \cdot \mathbf{z}_{tool} = (0,0,1) \cdot (0,0,1) = 1.0$ ✅ (perfect alignment)
-
-4. **All waypoints verification summary:**
-
-   | θ (°) | Surface Normal | Torch Z-axis | Dot Product | Perpendicular? |
-   |-------|----------------|--------------|-------------|----------------|
-   | 0 | (0, 1, 0) | (0, 1, 0) | 1.0 | ✅ Yes |
-   | 90 | (0, 0, 1) | (0, 0, 1) | 1.0 | ✅ Yes |
-   | 180 | (0, -1, 0) | (0, -1, 0) | 1.0 | ✅ Yes |
-   | 270 | (0, 0, -1) | (0, 0, -1) | 1.0 | ✅ Yes |
-
-</Steps>
-
-:::note[Engineering Insight]
-This application demonstrates **systematic 3D orientation control** for orbital welding robotics:
-
-1. **Horizontal pipe geometry** makes calculations straightforward - surface normals lie in the YZ-plane
-2. **Tool frame construction** uses tangent vectors for the welding direction and pipe axis for reference
-3. **Rotation matrices** maintain constant Y-axis (pipe direction) while X and Z axes rotate in the YZ plane
-4. **Gimbal lock singularities** occur at top and bottom (θ = 0°, 180°) where yaw = ±90°
-5. **Practical solution** Start welding from the side (θ = 90°) and offset slightly from exact top/bottom positions
-
-**Critical Lesson:** Euler angles have singularities that must be considered in robot path planning. Modern controllers use quaternions or other representations to avoid these issues.
-
-**Practical Advantage:** Understanding where singularities occur helps plan collision-free, singularity-free weld paths. Real industrial applications may use different tool frame conventions or start positions to optimize accessibility.
-
-**Next step:** You can extend this to inclined pipes or use quaternion representations to eliminate gimbal lock entirely!
-:::
-
-</details>
-
-## Application 4: Drone Camera Gimbal Stabilization (Aerial Photography)
-
-<InArticleAd />
-
-
-A 2-axis camera gimbal must compensate for drone tilting to keep the camera pointing straight down at the ground.
-
-:::note[System Problem Statement]
-- **Configuration:** 2-axis gimbal (roll, pitch) mounted on quadcopter drone
-- **Drone tilt:** Drone is tilted with roll = 10° and pitch = 20° (from wind or forward flight)
-- **Task:** Calculate gimbal compensation angles to keep camera pointing straight down
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Drone Gimbal Stabilization](https://cdn.siliconwit.com/education/spatial-mechanics/wiris-drone-camera-gimbal.webp)
-  </TailwindWrapper>
-</div>
-**What we need to calculate:**
-1. **Drone orientation matrix** from Euler angles (roll and pitch only, no yaw)
-2. **Desired camera orientation** (pointing straight down in -Y direction)
-3. **Gimbal compensation matrix** $R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$
-4. **Gimbal Euler angles** (roll and pitch) extracted from compensation matrix
-5. **Verification** that camera points straight down after compensation
-
-**Key Question:** How do we use rotation matrix inversion to calculate gimbal stabilization commands that cancel out drone motion?
-:::
-
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Gimbal Coordinate Frames](https://cdn.siliconwit.com/education/spatial-mechanics/gimbal-frames.png)
-  </TailwindWrapper>
-</div>
-**Given:**
-- **Drone attitude:** Roll φ = 10°, Pitch θ = 20°, Yaw ψ = 0° (ignore yaw for simplicity)
-- **Camera desired orientation:** Pointing straight down (-Y direction)
-- **Coordinate system:** X = forward, Y = up, Z = right
-- **Gimbal convention:** Roll about X-axis, then Pitch about Y-axis
-</Card>
-
-### Step 1: Drone Orientation Matrix from Euler Angles
-
-<details>
-<summary>**Click to reveal drone orientation calculations**</summary>
-
-<Steps>
-
-1. **Understanding the problem:**
-
-   **The situation:**
-   - The drone body is tilted from level flight
-   - Roll φ = 10° (drone is banking to the right)
-   - Pitch θ = 20° (drone nose is pitched up)
-   - We need to describe this tilt using a rotation matrix
-
-   **What we're calculating:**
-   - A 3×3 matrix that describes how the drone is oriented relative to the ground
-   - This matrix will help us figure out how to compensate with the gimbal
-
-2. **Rotation sequence explanation:**
-
-   We apply rotations in this order:
-   1. **First: Roll** about X-axis by φ = 10°
-   2. **Second: Pitch** about Y-axis by θ = 20°
-   3. (Yaw is 0° so we skip it)
-
-   **Combined formula:**
-   $$R_{drone} = R_y(\theta) \cdot R_x(\phi) = R_y(20°) \cdot R_x(10°)$$
-
-3. **Step-by-step: Roll rotation matrix (X-axis, φ = 10°):**
-
-   **Formula for X-axis rotation:**
-   $$R_x(\phi) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos\phi & -\sin\phi \\ 0 & \sin\phi & \cos\phi \end{bmatrix}$$
-
-   **Substitute φ = 10°:**
-   - $\cos(10°) = 0.9848$
-   - $\sin(10°) = 0.1736$
-
-   $$R_x(10°) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.9848 & -0.1736 \\ 0 & 0.1736 & 0.9848 \end{bmatrix}$$ ✅
-
-   **Physical meaning:** Rotating 10° about X-axis (banking right) - like tilting your head to the right.
-
-4. **Step-by-step: Pitch rotation matrix (Y-axis, θ = 20°):**
-
-   **Formula for Y-axis rotation:**
-   $$R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix}$$
-
-   **Substitute θ = 20°:**
-   - $\cos(20°) = 0.9397$
-   - $\sin(20°) = 0.3420$
-
-   $$R_y(20°) = \begin{bmatrix} 0.9397 & 0 & 0.3420 \\ 0 & 1 & 0 \\ -0.3420 & 0 & 0.9397 \end{bmatrix}$$ ✅
-
-   **Physical meaning:** Rotating 20° about Y-axis (pitching up) - like nodding your head upward.
-
-5. **Combining the rotations (matrix multiplication):**
-
-   $$R_{drone} = R_y(20°) \cdot R_x(10°)$$
-
-   $$= \begin{bmatrix} 0.9397 & 0 & 0.3420 \\ 0 & 1 & 0 \\ -0.3420 & 0 & 0.9397 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.9848 & -0.1736 \\ 0 & 0.1736 & 0.9848 \end{bmatrix}$$
-
-   **Matrix multiplication (showing key elements):**
-
-   **Element (1,1):** $0.9397(1) + 0(0) + 0.3420(0) = 0.9397$
-
-   **Element (1,2):** $0.9397(0) + 0(0.9848) + 0.3420(0.1736) = 0.0594$
-
-   **Element (1,3):** $0.9397(0) + 0(-0.1736) + 0.3420(0.9848) = 0.3368$
-
-   **Element (2,1):** $0(1) + 1(0) + 0(0) = 0$
-
-   **Element (2,2):** $0(0) + 1(0.9848) + 0(0.1736) = 0.9848$
-
-   **Element (2,3):** $0(0) + 1(-0.1736) + 0(0.9848) = -0.1736$
-
-   **Element (3,1):** $-0.3420(1) + 0(0) + 0.9397(0) = -0.3420$
-
-   **Element (3,2):** $-0.3420(0) + 0(0.9848) + 0.9397(0.1736) = 0.1631$
-
-   **Element (3,3):** $-0.3420(0) + 0(-0.1736) + 0.9397(0.9848) = 0.9254$
-
-   **Result:**
-   $$R_{drone} = \begin{bmatrix} 0.9397 & 0.0594 & 0.3368 \\ 0 & 0.9848 & -0.1736 \\ -0.3420 & 0.1631 & 0.9254 \end{bmatrix}$$ ✅
-
-6. **What does this matrix tell us?**
-
-   Each **column** of the matrix tells us where the drone's axes point:
-   - **Column 1 (X-axis):** Where the drone's "forward" direction points
-   - **Column 2 (Y-axis):** Where the drone's "up" direction points
-   - **Column 3 (Z-axis):** Where the drone's "right" direction points
-
-   The drone's "up" direction (column 2) is (0.0594, 0.9848, 0.1631) - mostly still pointing up (Y=0.9848), but tilted slightly forward and to the side.
-
-</Steps>
-
-</details>
-
-### Step 2: Desired Camera Orientation Matrix
-
-<details>
-<summary>**Click to reveal desired orientation calculations**</summary>
-
-<Steps>
-
-1. **What do we want the camera to do?**
-
-   **The goal:**
-   - Camera should point **straight down** toward the ground
-   - This means the camera's "down" direction should align with the world's "down" direction (-Y)
-   - The camera should be **level** (not tilted/rolled)
-
-   **In our coordinate system:**
-   - World "down" = -Y direction = (0, -1, 0)
-   - Camera optical axis points along its own Z-axis
-   - So we want camera Z-axis = (0, -1, 0)
-
-2. **What is the desired orientation matrix?**
-
-   When the camera points straight down with no rotation:
-   - Camera X-axis (forward) points along world X-axis: (1, 0, 0)
-   - Camera Y-axis (up on camera) points along world Z-axis: (0, 0, 1)
-   - Camera Z-axis (optical axis) points down: (0, -1, 0)
-
-   **Building the matrix from these column vectors:**
-   $$R_{desired} = [\mathbf{x}_{cam} | \mathbf{y}_{cam} | \mathbf{z}_{cam}] = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$$ ✅
-
-3. **Verification - does the camera point down?**
-
-   Apply the rotation to the camera's Z-axis unit vector (0, 0, 1):
-
-   $$
-   \mathbf{z}_{world} = R_{desired} \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix} \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ -1 \\ 0 \end{bmatrix}
-   $$ 
-
-   **Result:** (0, -1, 0) means the camera points straight down in the -Y direction! ✅
-
-4. **Physical meaning:**
-
-   This matrix represents a **90° rotation about the X-axis**:
-   - Imagine starting with the camera pointing forward
-   - Rotate it 90° down (nose down) about the X-axis
-   - Now it points straight at the ground
-
-</Steps>
-
-</details>
-
-### Step 3: Gimbal Compensation Calculation
-
-<details>
-<summary>**Click to reveal gimbal compensation calculations**</summary>
-
-<Steps>
-
-1. **Understanding the problem:**
-
-   **The relationship:**
-   - The camera is mounted on the gimbal
-   - The gimbal is mounted on the drone
-   - Camera orientation in world = (Drone orientation) × (Gimbal orientation)
-
-   **Mathematically:**
-   $$R_{camera} = R_{drone} \cdot R_{gimbal}$$
-
-   **What we know:**
-   - $R_{drone}$ = how the drone is tilted (calculated in Step 1)
-   - $R_{camera} = R_{desired}$ = we want camera pointing straight down (from Step 2)
-   - $R_{gimbal}$ = **this is what we need to find!**
-
-2. **Solving for the gimbal orientation:**
-
-   From: $R_{camera} = R_{drone} \cdot R_{gimbal}$
-
-   We can solve for $R_{gimbal}$ by multiplying both sides by $R_{drone}^{-1}$ (the inverse):
-
-   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{camera}$$
-
-   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$$
-
-   **Key trick:** For rotation matrices, the inverse equals the transpose!
-   $$R_{drone}^{-1} = R_{drone}^T$$
-
-3. **Calculate the drone's inverse (transpose):**
-
-   From Step 1, we had:
-   $$R_{drone} = \begin{bmatrix} 0.9397 & 0.0594 & 0.3368 \\ 0 & 0.9848 & -0.1736 \\ -0.3420 & 0.1631 & 0.9254 \end{bmatrix}$$
-
-   **Transpose (swap rows and columns):**
-   $$R_{drone}^{-1} = R_{drone}^T = \begin{bmatrix} 0.9397 & 0 & -0.3420 \\ 0.0594 & 0.9848 & 0.1631 \\ 0.3368 & -0.1736 & 0.9254 \end{bmatrix}$$ ✅
-
-4. **Calculate gimbal compensation matrix:**
-
-   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$$
-
-   $$= \begin{bmatrix} 0.9397 & 0 & -0.3420 \\ 0.0594 & 0.9848 & 0.1631 \\ 0.3368 & -0.1736 & 0.9254 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$$
-
-   **Matrix multiplication (showing all 9 elements):**
-
-   **Row 1:**
-   - (1,1): $0.9397(1) + 0(0) + (-0.3420)(0) = 0.9397$
-   - (1,2): $0.9397(0) + 0(0) + (-0.3420)(1) = -0.3420$
-   - (1,3): $0.9397(0) + 0(-1) + (-0.3420)(0) = 0$
-
-   **Row 2:**
-   - (2,1): $0.0594(1) + 0.9848(0) + 0.1631(0) = 0.0594$
-   - (2,2): $0.0594(0) + 0.9848(0) + 0.1631(1) = 0.1631$
-   - (2,3): $0.0594(0) + 0.9848(-1) + 0.1631(0) = -0.9848$
-
-   **Row 3:**
-
-   - (3,1): $0.3368(1) + (-0.1736)(0) + 0.9254(0) = 0.3368$
-   - (3,2): $0.3368(0) + (-0.1736)(0) + 0.9254(1) = 0.9254$
-   - (3,3): $0.3368(0) + (-0.1736)(-1) + 0.9254(0) = 0.1736$
-
-   **Result:**
-   $$R_{gimbal} = \begin{bmatrix} 0.9397 & -0.3420 & 0 \\ 0.0594 & 0.1631 & -0.9848 \\ 0.3368 & 0.9254 & 0.1736 \end{bmatrix}$$ ✅
-
-5. **What does this mean?**
-
-   This matrix tells the gimbal: "To cancel out the drone's tilt and point the camera straight down, you need to rotate in the opposite direction of the drone's tilt."
-
-</Steps>
-
-</details>
-
-### Step 4: Extract Gimbal Euler Angles (Roll and Pitch)
-
-<details>
-<summary>**Click to reveal Euler angle extraction**</summary>
-
-<Steps>
-
-1. **Why extract Euler angles?**
-
-   - The gimbal motors need simple angle commands: "rotate roll by X°, pitch by Y°"
-   - We have a 3×3 matrix, but need to extract the roll and pitch angles from it
-   - This is the reverse of what we did in Step 1
-
-2. **Euler angle extraction formulas:**
-
-   Given rotation matrix $R = \begin{bmatrix} r_{11} & r_{12} & r_{13} \\ r_{21} & r_{22} & r_{23} \\ r_{31} & r_{32} & r_{33} \end{bmatrix}$:
-
-   - **Pitch (θ):** $\theta = \arcsin(-r_{31})$
-   - **Roll (φ):** $\phi = \arctan2(r_{32}, r_{33})$
-
-   **Our gimbal matrix:**
-   $$R_{gimbal} = \begin{bmatrix} 0.9397 & -0.3420 & 0 \\ 0.0594 & 0.1631 & -0.9848 \\ 0.3368 & 0.9254 & 0.1736 \end{bmatrix}$$
-
-3. **Calculate pitch:**
-
-   $$\theta_{pitch} = \arcsin(-r_{31}) = \arcsin(-0.3368)$$
-
-   $$= -19.68° \approx -20°$$ ✅
-
-   **Physical meaning:** Gimbal needs to pitch down by 20° to compensate for drone pitching up by 20°!
-
-4. **Why Euler angle extraction is tricky here:**
-
-   Extracting Euler angles from the gimbal compensation matrix is more complex than it might seem for a 2-axis gimbal. The matrix we calculated represents the combined compensation needed, but extracting meaningful roll and pitch angles depends on the specific rotation sequence the gimbal hardware uses.
-
-   **The key insight:**
-   - The gimbal needs to rotate opposite to the drone's motion
-   - Drone rolled 10° right → gimbal should roll ~10° left
-   - Drone pitched 20° up → gimbal should pitch ~20° down
-
-5. **Better approach: Direct verification**
-
-   Instead of extracting Euler angles, let's verify directly that the camera points down after compensation (Step 5).
-
-</Steps>
-
-</details>
-
-### Step 5: Verification - Does the Camera Point Straight Down?
-
-<details>
-<summary>**Click to reveal verification calculations**</summary>
-
-<Steps>
-
-1. **The test: Does the final camera point straight down?**
-
-   We need to verify: $R_{camera} = R_{drone} \cdot R_{gimbal} = R_{desired}$
-
-   **What we'll check:**
-   - Apply the gimbal compensation to the tilted drone
-   - See where the camera's Z-axis (optical axis) ends up pointing
-   - It should point straight down: (0, -1, 0)
-
-2. **Calculate final camera orientation:**
-
-   $$R_{camera} = R_{drone} \cdot R_{gimbal}$$
-
-   $$= \begin{bmatrix} 0.9397 & 0.0594 & 0.3368 \\ 0 & 0.9848 & -0.1736 \\ -0.3420 & 0.1631 & 0.9254 \end{bmatrix} \begin{bmatrix} 0.9397 & -0.3420 & 0 \\ 0.0594 & 0.1631 & -0.9848 \\ 0.3368 & 0.9254 & 0.1736 \end{bmatrix}$$
-
-   **We only need to check where the camera Z-axis points (third column of result):**
-
-   Camera Z-axis = $R_{camera} \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$ = (third column of $R_{camera}$)
-
-   **Element (1,3):** $0.9397(0) + 0.0594(-0.9848) + 0.3368(0.1736)$
-   $$= 0 - 0.0585 + 0.0585 = 0.0000 \approx 0$$ ✅
-
-   **Element (2,3):** $0(0) + 0.9848(-0.9848) + (-0.1736)(0.1736)$
-   $$= 0 - 0.9698 - 0.0301 = -1.0000 \approx -1$$ ✅
-
-   **Element (3,3):** $-0.3420(0) + 0.1631(-0.9848) + 0.9254(0.1736)$
-   $$= 0 - 0.1607 + 0.1607 = 0.0000 \approx 0$$ ✅
-
-   **Result:** Camera Z-axis points to $(0, -1, 0)$ = straight down! ✅
-
-3. **Success!**
-
-   The gimbal compensation works perfectly:
-   - Drone is tilted (roll = 10°, pitch = 20°)
-   - Gimbal compensates with opposite rotations
-   - Camera ends up pointing straight down at the ground
-
-</Steps>
-
-:::note[Engineering Insight]
-This simplified application demonstrates **gimbal stabilization** fundamentals:
-
-1. **Matrix composition:** $R_{camera} = R_{drone} \cdot R_{gimbal}$ represents how orientations combine
-2. **Matrix inversion:** $R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$ solves for compensation
-3. **Transpose trick:** For rotation matrices, $R^{-1} = R^T$ (just swap rows/columns!)
-4. **Simpler problem:** Using roll = 10° and pitch = 20° with camera pointing straight down makes calculations more intuitive
-
-**Practical Application:** Real drone gimbals update at 200-400Hz using microcontrollers. The matrix operations (9 multiplications + 6 additions for transpose, plus ~27 more for multiplication) can execute in less than 1ms on modern ARM processors.
-
-**Next step:** Students can extend this to 3-axis gimbals with yaw control, or add constraints like "keep horizon level in frame" for cinematography applications!
-:::
-
-</details>
-
-## Application 5: Satellite Attitude Control for Solar Tracking (Space Systems)
-
-<InArticleAd />
-
-
-A satellite needs to reorient its solar panels to point toward the sun using reaction wheel actuation.
-
-:::note[System Problem Statement]
-- **Configuration:** Spacecraft with 3-axis attitude control using reaction wheels
-- **Objective:** Rotate solar panel normal from current orientation to point at sun
-- **Task:** Calculate required spacecraft rotation using arbitrary axis rotation (Rodrigues formula)
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Satellite Attitude Control](https://cdn.siliconwit.com/education/spatial-mechanics/satellite-attitude-control-for-solar-tracking.png)
-  </TailwindWrapper>
-</div>
-**What we need to calculate:**
-1. **Sun vector** in spacecraft body frame
-2. **Rotation axis** (perpendicular to current and desired panel orientations)
-3. **Rotation angle** (how much to rotate)
-4. **Rotation matrix** using Rodrigues formula
-5. **Verification** that panel normal aligns with sun vector
-
-**Key Question:** How do we use arbitrary axis rotation to reorient the spacecraft solar panels toward the sun?
-:::
-
-<Card title="🔧 Equivalent System Model" icon="document">
-<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-  <TailwindWrapper>
-	![Satellite Geometry](https://cdn.siliconwit.com/education/spatial-mechanics/satellite-geometry.png)
-  </TailwindWrapper>
-</div>
-**Given:**
-- **Spacecraft body frame:** X = velocity direction, Y = radial (toward Earth), Z = orbit normal
-- **Solar panel normal (current):** Along +Z body axis = [0, 0, 1]
-- **Sun direction (in body frame):** [0.6, 0, 0.8] (normalized)
-- **Solar panel area:** 2.5 m², efficiency 30%
-- **Task:** Find rotation matrix R that aligns panel normal with sun direction
-
-**What makes this interesting:**
-- We cannot decompose this into simple X, Y, Z rotations easily
-- Instead, we use **Rodrigues formula** for arbitrary axis rotation
-- This is how real spacecraft attitude control systems work
-</Card>
-
-### Step 1: Identify Current and Desired Panel Orientations
-
-<details>
-<summary>**Click to reveal vector setup**</summary>
-
-<Steps>
-
-1. **Current solar panel normal (before rotation):**
-
-   The solar panel is mounted on the spacecraft with its normal vector pointing along the +Z body axis.
-
-   $$\mathbf{n}_{current} = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$$
-
-   **Physical interpretation:** Panel faces "up" relative to orbit plane.
-
-2. **Sun direction in body frame:**
-
-   At this moment in the orbit, sensors measure the sun direction in the spacecraft body frame:
-
-   $$\mathbf{s}_{sun} = \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
-
-   **Verify this is a unit vector:**
-   $$|\mathbf{s}_{sun}| = \sqrt{0.6^2 + 0^2 + 0.8^2} = \sqrt{0.36 + 0 + 0.64} = \sqrt{1.0} = 1.0$$ ✅
-
-   **Physical interpretation:** Sun is in the XZ-plane (no Y-component), pointing mostly forward (+X) and somewhat "up" (+Z).
-
-3. **Desired panel normal (after rotation):**
-
-   To maximize solar power, we want the panel normal to point directly at the sun:
-
-   $$\mathbf{n}_{desired} = \mathbf{s}_{sun} = \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
-
-4. **Visualization of the rotation problem:**
-
-   | Vector | Direction | Coordinates |
-   |--------|-----------|-------------|
-   | Current normal | Along +Z axis | [0, 0, 1] |
-   | Sun direction | In XZ-plane | [0.6, 0, 0.8] |
-   | Need to rotate | From current to sun | ? |
-
-   **Key observation:** Both vectors lie in the XZ-plane (Y-component is zero for both), so the rotation axis must be perpendicular to the XZ-plane (i.e., along Y-axis or close to it).
-
-</Steps>
-
-</details>
-
-### Step 2: Calculate Rotation Axis and Angle
-
-<details>
-<summary>**Click to reveal rotation axis and angle calculations**</summary>
-
-<Steps>
-
-1. **Find the rotation axis using cross product:**
-
-   The rotation axis must be perpendicular to both the current panel normal and the desired (sun) direction. We use the cross product:
-
-   $$\mathbf{v} = \mathbf{n}_{current} \times \mathbf{n}_{desired}$$
-
-   $$= \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} \times \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
-
-   **Cross product formula reminder:**
-   $$\mathbf{a} \times \mathbf{b} = \begin{bmatrix} a_y b_z - a_z b_y \\ a_z b_x - a_x b_z \\ a_x b_y - a_y b_x \end{bmatrix}$$
-
-   **Apply the formula:**
-   - X-component: $(0)(0.8) - (1)(0) = 0$
-   - Y-component: $(1)(0.6) - (0)(0.8) = 0.6$
-   - Z-component: $(0)(0) - (0)(0.6) = 0$
-
-   $$\mathbf{v} = \begin{bmatrix} 0 \\ 0.6 \\ 0 \end{bmatrix}$$
-
-   **Physical interpretation:** Rotation axis points along +Y (toward Earth). This makes sense since both the current normal and sun direction are in the XZ-plane.
-
-2. **Normalize to get unit rotation axis:**
-
-   $$|\mathbf{v}| = \sqrt{0^2 + 0.6^2 + 0^2} = 0.6$$
-
-   $$\hat{\mathbf{v}} = \frac{\mathbf{v}}{|\mathbf{v}|} = \frac{1}{0.6} \begin{bmatrix} 0 \\ 0.6 \\ 0 \end{bmatrix} = \begin{bmatrix} 0 \\ 1 \\ 0 \end{bmatrix}$$
-
-   **Result:** Unit rotation axis is exactly the +Y body axis.
-
-3. **Calculate rotation angle using dot product:**
-
-   $$\cos\phi = \mathbf{n}_{current} \cdot \mathbf{n}_{desired}$$
-
-   $$= (0)(0.6) + (0)(0) + (1)(0.8) = 0.8$$
-
-   $$\phi = \arccos(0.8) = 36.87°$$
-
-4. **Verify using cross product magnitude:**
-
-   For unit vectors: $|\mathbf{a} \times \mathbf{b}| = |\mathbf{a}| |\mathbf{b}| \sin\phi$
-
-   $$|\mathbf{v}| = (1)(1) \sin\phi = \sin\phi$$
-
-   $$\sin\phi = 0.6$$
-
-   $$\phi = \arcsin(0.6) = 36.87°$$ ✅
-
-   **Check trigonometric identity:** $\sin^2\phi + \cos^2\phi = 0.6^2 + 0.8^2 = 0.36 + 0.64 = 1.0$ ✅
-
-5. **Summary of rotation parameters:**
-
-   | Parameter | Value | Physical Meaning |
-   |-----------|-------|------------------|
-   | Rotation axis | [0, 1, 0] | Along +Y (toward Earth) |
-   | Rotation angle | 36.87° | Tilt panel forward toward sun |
-   | Rotation direction | Right-hand rule | Thumb along +Y, fingers curl from +Z toward +X |
-
-</Steps>
-
-</details>
-
-### Step 3: Build Rotation Matrix Using Rodrigues Formula
-
-<details>
-<summary>**Click to reveal Rodrigues rotation matrix construction**</summary>
-
-<Steps>
-
-1. **Rodrigues rotation formula:**
-
-   For a rotation by angle φ about unit axis $\hat{\mathbf{v}}$:
-
-   $$R(\hat{\mathbf{v}}, \phi) = I + (\sin\phi) W + (1 - \cos\phi) W^2$$
-
-   Where:
-   - $I$ = 3×3 identity matrix
-   - $W$ = skew-symmetric matrix of $\hat{\mathbf{v}}$
-   - $\phi$ = rotation angle
-
-   **Why this works:** Rodrigues formula gives the same result as rotating a vector around an arbitrary axis, derived from exponential map of rotation.
-
-2. **Construct skew-symmetric matrix W:**
-
-   For rotation axis $\hat{\mathbf{v}} = [0, 1, 0]^T$:
-
-   $$W = \begin{bmatrix} 0 & -v_z & v_y \\ v_z & 0 & -v_x \\ -v_y & v_x & 0 \end{bmatrix} = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix}$$
-
-   **Physical meaning:** The skew-symmetric matrix $W$ represents the cross product operation with $\hat{\mathbf{v}}$.
-
-3. **Calculate $W^2$:**
-
-   $$W^2 = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix} \cdot \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix}$$
-
-   **Element-by-element multiplication:**
-   - Row 1, Col 1: $(0)(0) + (0)(0) + (1)(-1) = -1$
-   - Row 1, Col 2: $(0)(0) + (0)(0) + (1)(0) = 0$
-   - Row 1, Col 3: $(0)(1) + (0)(0) + (1)(0) = 0$
-   - Row 2, Col 1: $(0)(0) + (0)(0) + (0)(-1) = 0$
-   - Row 2, Col 2: $(0)(0) + (0)(0) + (0)(0) = 0$
-   - Row 2, Col 3: $(0)(1) + (0)(0) + (0)(0) = 0$
-   - Row 3, Col 1: $(-1)(0) + (0)(0) + (0)(-1) = 0$
-   - Row 3, Col 2: $(-1)(0) + (0)(0) + (0)(0) = 0$
-   - Row 3, Col 3: $(-1)(1) + (0)(0) + (0)(0) = -1$
-
-   $$W^2 = \begin{bmatrix} -1 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$
-
-4. **Apply Rodrigues formula with φ = 36.87°:**
-
-   $$\sin(36.87°) = 0.6, \quad \cos(36.87°) = 0.8$$
-   $$1 - \cos(36.87°) = 1 - 0.8 = 0.2$$
-
-   $$R = I + 0.6 \cdot W + 0.2 \cdot W^2$$
-
-   $$= \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} + 0.6 \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix} + 0.2 \begin{bmatrix} -1 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$
-
-   $$= \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} + \begin{bmatrix} 0 & 0 & 0.6 \\ 0 & 0 & 0 \\ -0.6 & 0 & 0 \end{bmatrix} + \begin{bmatrix} -0.2 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & -0.2 \end{bmatrix}$$
-
-   **Add element-by-element:**
-   $$R = \begin{bmatrix} 1 + 0 - 0.2 & 0 + 0 + 0 & 0 + 0.6 + 0 \\ 0 + 0 + 0 & 1 + 0 + 0 & 0 + 0 + 0 \\ 0 - 0.6 + 0 & 0 + 0 + 0 & 1 + 0 - 0.2 \end{bmatrix}$$
-
-   $$R = \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix}$$ ✅
-
-5. **Physical interpretation of the rotation matrix:**
-
-   This is a rotation about the Y-axis by 36.87°. Notice:
-   - Middle row/column unchanged: [0, 1, 0] (Y-axis is rotation axis)
-   - X and Z components mix according to rotation angle
-   - This is exactly $R_y(36.87°)$ from standard rotation matrix formulas
-
-   **Comparison to standard Y-axis rotation:**
-   $$R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix} = \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix}$$ ✅
-
-   **Key insight:** For this problem, Rodrigues formula gives us the same result as a simple Y-axis rotation. But Rodrigues formula works for ANY arbitrary axis, not just X, Y, or Z!
-
-</Steps>
-
-</details>
-
-### Step 4: Verify the Rotation Works
-
-<details>
-<summary>**Click to reveal verification**</summary>
-
-<Steps>
-
-1. **Apply rotation to current panel normal:**
-
-   $$\mathbf{n}_{final} = R \cdot \mathbf{n}_{current}$$
-
-   $$= \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix} \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$$
-
-   **Matrix-vector multiplication:**
-   - X-component: $(0.8)(0) + (0)(0) + (0.6)(1) = 0.6$
-   - Y-component: $(0)(0) + (1)(0) + (0)(1) = 0$
-   - Z-component: $(-0.6)(0) + (0)(0) + (0.8)(1) = 0.8$
-
-   $$\mathbf{n}_{final} = \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
-
-2. **Compare to desired (sun direction):**
-
-   **Desired:** $\mathbf{n}_{desired} = [0.6, 0, 0.8]^T$
-
-   **Actual:** $\mathbf{n}_{final} = [0.6, 0, 0.8]^T$
-
-   **Perfect match!** ✅
-
-3. **Calculate solar power output:**
-
-   Solar panels generate maximum power when perpendicular to sunlight. Power follows cosine law:
-
-   $$P = P_{max} \cdot (\mathbf{n}_{final} \cdot \mathbf{s}_{sun})$$
-
-   **Dot product (alignment factor):**
-   $$\mathbf{n}_{final} \cdot \mathbf{s}_{sun} = (0.6)(0.6) + (0)(0) + (0.8)(0.8) = 0.36 + 0 + 0.64 = 1.0$$
-
-   **Maximum possible power:**
-   $$P_{max} = \text{Area} \times \text{Solar constant} \times \text{Efficiency}$$
-   $$= 2.5 \, \text{m}^2 \times 1367 \, \text{W/m}^2 \times 0.30 = 1025.25 \, \text{W}$$
-
-   **Actual power (perfect alignment):**
-   $$P = 1025.25 \times 1.0 = 1025.25 \, \text{W}$$ ✅
-
-   This is maximum possible power from these solar panels!
-
-4. **Summary:**
-
-   | Parameter | Value | Status |
-   |-----------|-------|--------|
-   | Rotation axis | [0, 1, 0] (Y-axis) | ✅ |
-   | Rotation angle | 36.87° | ✅ |
-   | Panel alignment | Perfect (error = 0) | ✅ |
-   | Solar power | 1025 W | ✅ Maximum |
-   | Method | Rodrigues formula | ✅ |
-
-</Steps>
-
-:::note[Engineering Insight]
-This application demonstrates **arbitrary axis rotation** for spacecraft attitude control:
-
-1. **Cross product** determines the rotation axis perpendicular to both current and desired orientations
-2. **Rodrigues formula** provides an elegant rotation matrix without needing Euler angle decomposition
-3. **No gimbal lock** is possible with arbitrary axis rotation (works for all orientations)
-4. **Clean mathematics** when rotation axis aligns with a coordinate axis (as in this example)
-
-**Practical implementation:** Real satellite attitude determination and control systems (ADCS) use **quaternions** for onboard computation (more efficient than matrices and no gimbal lock), but ground station analysis uses rotation matrices for human interpretability. Rodrigues formula bridges both representations.
-
-**Real-world consideration:** Continuous sun tracking creates **cyclic angular momentum** in reaction wheels. Periodic **momentum dumping** using magnetic torquers or thrusters is required every few orbits to prevent wheel saturation. This is why satellites need both reaction wheels (for precision) and magnetic torquers (for momentum management).
-:::
-
-</details>
-
-:::tip[Instrument it]
-The rotation matrices and quaternions here are exactly what an IMU reports. A 9-axis IMU (accelerometer, gyroscope, and magnetometer, such as the BNO055 or ICM-20948) fuses its readings into the same orientation you compute by hand, so you can check your transforms against a real board you tilt in your fingers. Wire it to an [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) over I2C, and you can [watch the live orientation on siliconwit.io](https://siliconwit.io) and see the gyro drift that makes the magnetometer correction necessary.
-:::
-
-## Summary and Next Steps
-
-<InArticleAd />
-
-
-In this lesson, you learned 3D rotation and transformation mathematics through theory and applications.
-
-**Key Skills Developed:**
-1. **Construct** rotation matrices for X, Y, Z coordinate axes using trigonometric relationships
-2. **Apply** Euler angle sequences (ZYX, ZYZ) while managing singularities and gimbal lock
-3. **Calculate** arbitrary axis rotations using decomposition method or Rodrigues formula
-4. **Compose** 4×4 homogeneous transformation matrices for unified rotation and translation
-
-**Two Methods for Arbitrary Axis Rotations:**
-- **Decomposition approach:** Intuitive 5-step geometric method (best for education and analysis)
-- **Rodrigues formula:** $R = I + \sin\theta \, W + (1-\cos\theta) W^2$ (best for implementation)
-
-**Applications Covered:**
-- **Robotic welding** - Surface normals, tool orientation matrices, SLERP interpolation
-- **Drone gimbal stabilization** - Matrix inversion, real-time compensation at 200Hz
-- **Satellite attitude control** - Rodrigues formula for sun tracking with dual constraints
-
-**Critical Properties:**
-- Rotation matrices are orthogonal: R⁻¹ = Rᵀ
-- Euler angles have gimbal lock at pitch = ±90°
-- Matrix multiplication order matters: R₃R₂R₁ applies R₁ first
-
-**Coming Next**: Lesson 4 develops systematic kinematic modeling using DH parameters for Stewart Platform analysis.
-
+**Key takeaways:**
+- A rotation matrix holds, as its three columns, the directions of the turned axes. $R_x$, $R_y$ and $R_z$ are the three basic ones.
+- A valid rotation matrix has $R^T R = I$ and $\det(R) = +1$, so its inverse is its transpose.
+- A $4 \times 4$ homogeneous matrix carries a turn and a shift together. Its inverse is built from $R^\top$ and $-R^\top\mathbf{d}$.
+- The order of multiplication matters: $R_3 R_2 R_1$ applies $R_1$ first about fixed axes. Pre-multiply for a step about a fixed axis, post-multiply for a step about a mobile axis.
+- A stored calibration is true only for the camera pose in which it was measured.
+
+**Coming next:** [Euler Angles in Practice](/education/spatial-mechanics/euler-angles-in-practice/) describes the same orientation with three angles, the form that a robot controller accepts, and shows the pose at which three angles fail.
 
 
 <InArticleAd />

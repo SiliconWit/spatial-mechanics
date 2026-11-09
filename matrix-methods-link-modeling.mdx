@@ -23,64 +23,52 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 
 
-Serial robots (like the SCARA in Lesson 2) are straightforward to model: you chain transformations from base to tip. Parallel mechanisms like the Stewart Platform are fundamentally different. Six actuators connect the base to the platform simultaneously, and changing one actuator's length affects the position and orientation of the entire platform. Modeling this requires a systematic framework: Denavit-Hartenberg parameters assign a coordinate frame to every joint, and elementary transformation matrices chain those frames into a single equation that relates actuator lengths to platform pose. In this lesson you will apply DH parameters and matrix methods to a Stewart Platform for precision positioning. #StewartPlatform #DHParameters #ParallelKinematics
+A flight simulator cabin weighs several tonnes and rides on six legs. If the six leg lengths are calculated wrongly, the cabin does not reach the pose the pilot should feel. If the legs are attached at badly chosen points, the cabin can move even with all six legs locked. Both faults can be found on paper, before any metal is cut, with two tools. An elementary matrix describes one turn or one shift. The Denavit-Hartenberg method chains four of them to place one frame of a mechanism on the next. In this lesson you use both on a six-legged Stewart platform, and you test whether its legs can really hold it. #StewartPlatform #DHParameters #ParallelKinematics
 
 ## Learning Objectives
 
 By the end of this lesson, you will be able to:
 
-1. **Apply** Denavit-Hartenberg parameters for systematic kinematic chain modeling
-2. **Construct** elementary transformation matrices for complex mechanism analysis
-3. **Analyze** parallel mechanisms using constraint-based matrix methods
-4. **Design** Stewart Platform systems for precision motion control applications
+1. **Apply** the four Denavit-Hartenberg parameters to place one frame on the next
+2. **Construct** elementary transformation matrices and multiply them in the right order
+3. **Analyze** a parallel mechanism through its leg equations and its Jacobian matrix
+4. **Design** a Stewart platform joint layout whose legs hold it in every pose
 
 ## Real-World System Problem: Stewart Platform Flight Simulator
 
 <InArticleAd />
 
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Stewart Platforms (hexapods) provide the ultimate in precision 6-DOF motion control. Flight simulators, precision manufacturing equipment, and telescope mounts rely on these parallel mechanisms to deliver exceptional stiffness, accuracy, and dynamic performance that serial manipulators cannot match.
-</BionicText>
+A serial robot, such as the SCARA arm in [planar transformations](/education/spatial-mechanics/planar-transformations-foundations/), is one chain, and you multiply one matrix per link from base to tip. A Stewart platform, or hexapod, is a parallel mechanism: six legs join the base to the moving platform at the same time. One leg length changes the position and the tilt of the whole platform. In return the legs share the load, so the platform is stiff and accurate.
 
 ### System Description
 
-**Stewart Platform Architecture:**
-- **Fixed Base Platform** (hexagonal mounting structure)
-- **Moving Top Platform** (payload mounting interface)
-- **Six Prismatic Actuators** (linear servo-controlled struts)  
-- **Twelve Spherical Joints** (two per actuator, universal connections)
-- **Central Control System** (coordinated 6-DOF motion control)
-- **Feedback Sensors** (position encoders, force sensors, accelerometers)
+- A fixed base and a moving platform, each with six attachment points
+- Six legs. Each is a linear actuator, a motor-driven strut that changes its length and measures it
+- Twelve ball joints (spherical joints), one at each end of each leg, so a leg carries force only along its length
+
+Six legs give six degrees of freedom (DOF), the six independent motions of a body in space: a shift along x, y and z and a turn about each. Position and orientation together are the pose.
+
+```text
+      moving platform, joints on a 100 mm circle
+            P ●─────────────────● P
+             ╱ ╲               ╱ ╲
+            ╱   ╲   six legs  ╱   ╲         height
+           ╱     ╲  400 mm to╱     ╲        500 mm
+          ╱       ╲  600 mm ╱       ╲       at home
+       B ●─────────●───────●─────────● B
+      fixed base, joints on a 200 mm circle
+```
 
 ### The Parallel Mechanism Challenge
 
-Stewart Platform design requires sophisticated analysis:
-
-:::note[Critical Parallel Mechanism Challenges]
-- **Forward kinematics complexity** - no closed-form solution exists
-- **Singularity management** - loss of stiffness in certain configurations
-- **Workspace characterization** - complex 6D reachable space analysis  
-- **Force distribution** - optimal load sharing among six actuators
-- **Calibration requirements** - high precision demands accurate parameter identification
+:::note[Three questions every parallel mechanism raises]
+- **Leg lengths from the pose** (inverse kinematics): one square root for each leg.
+- **Pose from the leg lengths** (forward kinematics): no formula exists, so a program corrects a guess step by step.
+- **Can the legs hold the platform?** In a singular pose they cannot.
 :::
 
-> **Engineering Question:** How do we systematically model and analyze a Stewart Platform to achieve micrometer positioning accuracy while maintaining structural stiffness and avoiding singular configurations?
-
-### Why Systematic Matrix Methods Matter
-
-**Consequences of Ad-Hoc Modeling:**
-- **Kinematic errors** leading to positioning inaccuracy
-- **Poor calibration** due to inconsistent parameter definitions
-- **Inefficient analysis** without systematic computational framework
-- **Singularity surprise** from inadequate constraint understanding
-- **Integration difficulties** when combining with control systems
-
-**Benefits of Systematic Matrix Approach:**
-- **Consistent modeling** using standardized parameter conventions
-- **Computational efficiency** through structured matrix operations
-- **Scalable methods** applicable to any parallel mechanism
-- **Reliable analysis** with well-understood mathematical foundations
+> **Engineering Question:** How do we calculate the leg lengths of a Stewart platform, find its pose, and prove that six legs control all six motions?
 
 ## Fundamental Theory: Systematic Kinematic Modeling
 
@@ -89,156 +77,119 @@ Stewart Platform design requires sophisticated analysis:
 
 ### Denavit-Hartenberg Parameter Convention
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-The Denavit-Hartenberg convention provides a systematic way to assign coordinate frames and parameterize any kinematic chain. Four parameters completely describe the geometric relationship between adjacent links, enabling automated model generation and analysis.
-</BionicText>
+To describe a chain of links, fix a frame (x, y and z axes) on each link and say where it is, seen from the frame before. In general that takes six numbers. Denavit and Hartenberg (DH) showed that four are enough if each z axis lies along a joint axis and each x axis lies along the common normal, the shortest line between two neighbouring joint axes.
 
 <Card title="DH Parameter Definitions" icon="document">
-**Four parameters per joint:**
-- **$\theta_i$** = Joint angle (rotation about $z_{i-1}$ axis)
-- **$d_i$** = Link offset (translation along $z_{i-1}$ axis)  
-- **$a_i$** = Link length (distance between $z_{i-1}$ and $z_i$ along $x_i$)
-- **$\alpha_i$** = Link twist (rotation about $x_i$ axis)
+**Four numbers for each link, applied in this order:**
 
-**Physical Meaning:** These four parameters uniquely define the position and orientation relationship between any two consecutive coordinate frames in a kinematic chain.
+1. **$\theta_i$**, joint angle: a turn about $z_{i-1}$ (degrees)
+2. **$d_i$**, link offset: a shift along $z_{i-1}$ (mm)
+3. **$a_i$**, link length: a shift along the new x axis, $x_i$ (mm)
+4. **$\alpha_i$**, link twist: a turn about $x_i$ (degrees)
+
+At a turning (revolute) joint $\theta_i$ is the variable. At a sliding (prismatic) joint it is $d_i$.
 </Card>
+
+This is the standard DH convention, and this lesson uses no other. Some books apply the twist and the length first (the modified convention). The two give different tables for the same robot, so never mix them.
 
 <Tabs>
   <TabItem label="Frame Assignment Rules">
-    
-    **Systematic coordinate frame placement:**
-    
-    1. **Z-axis alignment:** $z_i$ along joint $i+1$ axis
-    2. **X-axis definition:** $x_i = z_{i-1} \times z_i$ (common normal direction)  
-    3. **Y-axis completion:** $y_i = z_i \times x_i$ (right-hand rule)
-    4. **Origin placement:** At intersection of $x_i$ and $z_i$ axes
-    
-    **Special cases:**
-    - Parallel axes: $x_i$ direction arbitrary (choose convenient)
-    - Intersecting axes: Origin at intersection point
-    - First frame: Usually aligned with world coordinates
-    
-  </TabItem>
-  <TabItem label="Transformation Matrix">
-    
-    **DH Transformation Matrix:**
-    
-    Standard 4×4 homogeneous transformation matrix combining rotation and translation.
-    
-    **Sequence of elementary transformations:**
-    1. Rotate $\theta_i$ about $z_{i-1}$
-    2. Translate $d_i$ along $z_{i-1}$  
-    3. Translate $a_i$ along $x_i$
-    4. Rotate $\alpha_i$ about $x_i$
-    
+
+    1. **z axis:** $z_i$ lies along the axis of joint $i+1$
+    2. **x axis:** $x_i$ lies along the common normal, in the direction of $z_{i-1} \times z_i$
+    3. **y axis:** $y_i = z_i \times x_i$ (right-hand rule)
+    4. **Origin:** where $x_i$ meets $z_i$
+
   </TabItem>
   <TabItem label="Chain Composition">
-    
-    **Forward kinematics for n-joint chain:**
+
+    For $n$ joints, multiply the link matrices in order from base to tip:
+
     $$T_n^0 = T_1^0 \cdot T_2^1 \cdot T_3^2 \cdots T_n^{n-1}$$
-    
-    **Position vector:**
-    $$\mathbf{p}_n^0 = T_n^0 \begin{bmatrix} 0 \\ 0 \\ 0 \\ 1 \end{bmatrix}$$
-    
-    **Orientation matrix:**
-    $$R_n^0 = \text{upper-left } 3×3 \text{ block of } T_n^0$$
-    
+
+    $T_i^{i-1}$ places frame $i$ in frame $i-1$. The last column of $T_n^0$ is the position of the tip, and its upper-left $3 \times 3$ block is the orientation.
+
   </TabItem>
 </Tabs>
 
 ### Elementary Matrix Operations
 
+An elementary matrix does one thing: one shift, or one turn about one axis. Each is a $4 \times 4$ matrix, the homogeneous form from [3D rotation matrices and frames](/education/spatial-mechanics/spatial-rotations-transformations/), so a chain of motions becomes a chain of products.
+
 <Card title="Elementary Transformation Types" icon="document">
-**Pure translations:**
-$$T_{trans}(x,y,z) = \begin{bmatrix} I_{3×3} & \begin{bmatrix} x \\ y \\ z \end{bmatrix} \\ 0 & 1 \end{bmatrix}$$
+**A pure shift** by $x$, $y$, $z$ ($I$ is the identity matrix, so nothing turns):
 
-**Pure rotations:**  
-$$T_{rot}(axis, \theta) = \begin{bmatrix} R_{3×3}(\theta) & \mathbf{0} \\ 0 & 1 \end{bmatrix}$$
+$$T_{trans}(x,y,z) = \begin{bmatrix} I_{3\times 3} & \begin{bmatrix} x \\ y \\ z \end{bmatrix} \\ 0 & 1 \end{bmatrix}$$
 
-**Physical Meaning:** Complex transformations can be decomposed into sequences of elementary translations and rotations, enabling systematic analysis and computation.
+**A pure turn** by $\theta$ about one axis ($R$ is the rotation matrix for that axis):
+
+$$T_{rot}(axis, \theta) = \begin{bmatrix} R_{3\times 3}(\theta) & \mathbf{0} \\ 0 & 1 \end{bmatrix}$$
 </Card>
+
+The DH matrix of one link is the product of the four steps. Each step is made about the axes of the frame as it stands at that moment, so the steps are written left to right in the order they are done ($c$ is cosine, $s$ is sine):
+
+$$
+T_i^{i-1} = R_z(\theta_i)\,T_z(d_i)\,T_x(a_i)\,R_x(\alpha_i) = \begin{bmatrix}
+c\theta_i & -s\theta_i\,c\alpha_i & s\theta_i\,s\alpha_i & a_i\,c\theta_i \\
+s\theta_i & c\theta_i\,c\alpha_i & -c\theta_i\,s\alpha_i & a_i\,s\theta_i \\
+0 & s\alpha_i & c\alpha_i & d_i \\
+0 & 0 & 0 & 1
+\end{bmatrix}
+$$
+
+**Check with numbers.** With $\theta = 30^\circ$, $d = 500$ mm, $a = 100$ mm and $\alpha = 0^\circ$, the start values of the figure above, the last column is the origin of the new frame:
+
+$$
+(a\cos\theta,\ a\sin\theta,\ d) = (100 \times 0.8660,\ 100 \times 0.5,\ 500) = (86.60,\ 50.00,\ 500.00)\ \text{mm}
+$$
+
+The twist $\alpha$ is not in that column. It is the last step, so it turns the frame where it stands.
 
 ### Parallel Mechanism Modeling
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Parallel mechanisms like Stewart Platforms require different modeling approaches than serial chains. Instead of sequential link composition, we analyze multiple kinematic chains with shared endpoints and constraint relationships.
-</BionicText>
+A parallel mechanism is not one chain, so no single product runs from base to tip. DH tables serve serial chains, such as a robot arm. For a platform you write one equation for each leg: the distance between its two ends equals its length.
 
-<Tabs>
-  <TabItem label="Constraint Equations">
-    
-    **For Stewart Platform with 6 legs:**
-    
-    Each leg connects base point Bᵢ to platform point Pᵢ:
-    $$|\mathbf{P}_i - \mathbf{B}_i| = L_i$$
-    
-    **Where:**
-    - $\mathbf{P}_i$ = Platform attachment point in world frame
-    - $\mathbf{B}_i$ = Base attachment point (fixed)  
-    - $L_i$ = Actuator length (variable)
-    
-    **Six constraint equations** for six actuator lengths
-    
-  </TabItem>
-  <TabItem label="Forward Kinematics">
-    
-    **Given:** Six actuator lengths $L_1, L_2, ..., L_6$
-    **Find:** Platform position $(x, y, z)$ and orientation $(\alpha, \beta, \gamma)$
-    
-    **Nonlinear system:**
-    $$f_i(x, y, z, \alpha, \beta, \gamma) = |\mathbf{P}_i(x,y,z,\alpha,\beta,\gamma) - \mathbf{B}_i|^2 - L_i^2 = 0$$
-    
-    **Solution methods:**
-    - Newton-Raphson iteration
-    - Polynomial elimination (40th degree!)  
-    - Neural network approximation
-    
-  </TabItem>
-  <TabItem label="Inverse Kinematics">
-    
-    **Given:** Platform pose $(x, y, z, \alpha, \beta, \gamma)$  
-    **Find:** Required actuator lengths $L_1, L_2, ..., L_6$
-    
-    **Direct calculation:**
-    1. Transform platform points to world frame
-    2. Calculate distances to base points
-    3. Solution is always unique and closed-form
-    
-    $$L_i = |\mathbf{P}_i^{world} - \mathbf{B}_i|$$
-    
-  </TabItem>
-</Tabs>
+Move platform joint $i$ into the base frame. The leg length is then a distance:
+
+$$\mathbf{p}_i = R\,\mathbf{P}_i + \mathbf{t}, \qquad L_i = |\mathbf{p}_i - \mathbf{B}_i|$$
+
+- $\mathbf{B}_i$ = base joint $i$ in the base frame (mm)
+- $\mathbf{P}_i$ = platform joint $i$ in the platform's own frame (mm)
+- $R$ = rotation matrix of the platform, $\mathbf{t}$ = position of its centre (mm)
+- $L_i$ = length of leg $i$ (mm)
+
+**Inverse kinematics** puts a known pose into this equation. It always has exactly one answer. **Forward kinematics** must find the pose, $x, y, z$ and three angles $\alpha, \beta, \gamma$, from six measured lengths. The unknowns sit inside sines, cosines and squares, and up to 40 poses can fit the same six lengths.
 
 ## Application: Stewart Platform Design and Analysis
 
 <InArticleAd />
 
 
-Let's design a precision Stewart Platform for semiconductor manufacturing.
+A machine that inspects silicon wafers must place each wafer to within one micrometre ($1\ \mu\text{m}$ is a thousandth of a millimetre). The first design below uses the simplest joint layout. Step 3 tests it, and it fails.
 
 :::note[Problem Statement]
-**Precision Semiconductor Manufacturing Stewart Platform**
+**Stewart platform for wafer positioning**
 
 **What we need to determine:**
-1. **Geometric parameters** for optimal workspace and stiffness  
-2. **Forward kinematics solution** using iterative numerical methods
-3. **Singularity analysis** to identify configurations to avoid
-4. **Calibration parameter identification** for micrometer accuracy
+1. **Joint positions** and the leg length at the home pose
+2. **Forward kinematics**: how a program finds the pose from six leg lengths
+3. **Singularity**: whether the six legs control all six motions
+4. **Calibration**: which dimensions of the real machine must be measured
 
-**Key Question:** How do we design and model a Stewart Platform that achieves $\pm 1\,\mu$m positioning accuracy while maintaining structural stiffness for semiconductor wafer handling?
+**Key Question:** Can this joint layout hold a wafer to $\pm 1\,\mu\text{m}$, and if not, what must change?
 :::
 
 <hr />
 
 **System Parameters:**
-- Application: Semiconductor wafer positioning (200 mm wafers)
-- Required workspace: ±25 mm translation, ±15° rotation  
-- Positioning accuracy: **$\pm 1\,\mu$m** position, **$\pm 0.01°$** orientation
-- Payload: 5 kg wafer + chuck
-- Base platform: 400 mm diameter hexagon
-- Moving platform: 200 mm diameter hexagon
-- Actuator range: **`400-600 mm`** (200 mm stroke)
-- **`Stiffness requirement`**: >100 N/$\mu$m in all directions
+- Application: positioning of 200 mm wafers
+- Required workspace: $\pm 25\ \text{mm}$ of shift, $\pm 15^\circ$ of turn
+- Positioning accuracy: **$\pm 1\,\mu\text{m}$** in position, **$\pm 0.01^\circ$** in orientation
+- Payload: 5 kg (wafer and its holder)
+- Base joints: on a circle of 400 mm diameter, evenly spaced
+- Platform joints: on a circle of 200 mm diameter, evenly spaced
+- Actuator range: **`400 mm to 600 mm`** (200 mm stroke)
+- **`Stiffness requirement`**: more than $100\ \text{N}/\mu\text{m}$ in all directions
 
 <hr />
 
@@ -249,31 +200,37 @@ Let's design a precision Stewart Platform for semiconductor manufacturing.
 
 <Steps>
 
-1. **Base platform attachment points:**
-   
-   Hexagonal arrangement with radius $R_b = 200$ mm:
-   $$\mathbf{B}_i = \begin{bmatrix} R_b \cos(\frac{2\pi(i-1)}{6}) \\ R_b \sin(\frac{2\pi(i-1)}{6}) \\ 0 \end{bmatrix}$$
-   
-   For i = 1, 2, ..., 6
+1. **Base joints:**
 
-2. **Moving platform attachment points:**
-   
-   Hexagonal arrangement with radius $R_p = 100$ mm:
-   $$\mathbf{P}_i = \begin{bmatrix} R_p \cos(\frac{2\pi(i-1)}{6} + \psi) \\ R_p \sin(\frac{2\pi(i-1)}{6} + \psi) \\ 0 \end{bmatrix}$$
-   
-   Where $\psi = 30°$ (rotated configuration for better isotropy)
+   Six points on a circle of radius $R_b = 200$ mm, one every $60^\circ$. For $i = 1, 2, \ldots, 6$:
 
-3. **Initial actuator lengths:**
-   
-   At home position (platform centered, no rotation):
+   $$\mathbf{B}_i = \begin{bmatrix} R_b \cos(\frac{2\pi(i-1)}{6}) \\ R_b \sin(\frac{2\pi(i-1)}{6}) \\ 0 \end{bmatrix}, \qquad \mathbf{B}_1 = (200,\ 0,\ 0)\ \text{mm}$$ ✅
+
+2. **Platform joints:**
+
+   Six points on a circle of radius $R_p = 100$ mm, also $60^\circ$ apart, but with the whole platform turned by $\psi = 30^\circ$ so that the legs lean sideways:
+
+   $$\mathbf{P}_i = \begin{bmatrix} R_p \cos(\frac{2\pi(i-1)}{6} + \psi) \\ R_p \sin(\frac{2\pi(i-1)}{6} + \psi) \\ 0 \end{bmatrix}, \qquad \mathbf{P}_1 = (86.60,\ 50.00,\ 0)\ \text{mm}$$ ✅
+
+3. **Leg length at home:**
+
+   At home the platform is centred over the base at the height $h_0 = 500$ mm, with no tilt. Leg $i$ runs from $\mathbf{B}_i$ to $\mathbf{P}_i$, and its length is the distance between them:
+
    $$L_{i,home} = \sqrt{(R_b - R_p\cos\psi)^2 + (R_p\sin\psi)^2 + h_0^2}$$
-   
-   Where $h_0 = 500$ mm (nominal platform height)
 
-4. **Workspace optimization:**
-   
-   **Condition number minimization** for isotropy:
-   Adjust $R_b$, $R_p$, $h_0$ to minimize $\kappa = \sigma_{\text{max}}/\sigma_{\text{min}}$ of Jacobian
+   **Substituting $R_b = 200$ mm, $R_p = 100$ mm, $\psi = 30^\circ$:**
+
+   $$L_{i,home} = \sqrt{(200 - 86.60)^2 + 50^2 + 500^2} = \sqrt{12859 + 2500 + 250000} = \sqrt{265359} = 515.1 \text{ mm}$$ ✅
+
+   All six legs have this home length. It is inside the actuator range, with $515.1 - 400 = 115.1$ mm left to shorten and $600 - 515.1 = 84.9$ mm left to lengthen.
+
+4. **Inverse kinematics at the edge of the workspace:**
+
+   Shift the platform by $+25$ mm along x, with no turn. Platform joint 1 moves to $(86.60 + 25,\ 50,\ 500) = (111.60,\ 50,\ 500)$ mm, so
+
+   $$L_1 = \sqrt{(111.60 - 200)^2 + 50^2 + 500^2} = \sqrt{7815 + 2500 + 250000} = 510.2\ \text{mm}$$ ✅
+
+   The same calculation for the other legs gives 510.9, 516.4, 521.2, 520.6 and 515.1 mm. All six are inside the range of 400 mm to 600 mm.
 
 </Steps>
 
@@ -286,34 +243,33 @@ Let's design a precision Stewart Platform for semiconductor manufacturing.
 
 <Steps>
 
-1. **Constraint equation setup:**
-   
-   For each actuator i:
-   $$|\mathbf{R}\mathbf{P}_i^{local} + \mathbf{t} - \mathbf{B}_i|^2 - L_i^2 = 0$$
-   
-   Where:
-   - $\mathbf{R}$ = Platform rotation matrix (function of $\alpha, \beta, \gamma$)
-   - $\mathbf{t}$ = Platform translation vector [x, y, z]
-   - $\mathbf{P}_i^{local}$ = Platform points in local frame
+1. **One error for each leg:**
 
-2. **Newton-Raphson iteration:**
-   
-   **Jacobian matrix construction:**
+   For a trial pose $\mathbf{q} = [x, y, z, \alpha, \beta, \gamma]^T$, leg $i$ has the error
+
+   $$f_i(\mathbf{q}) = |R\,\mathbf{P}_i + \mathbf{t} - \mathbf{B}_i|^2 - L_i^2 \quad (\text{mm}^2)$$
+
+   It is zero when the trial pose gives leg $i$ its measured length $L_i$.
+
+2. **A table of slopes, the Jacobian:**
+
    $$J_{ij} = \frac{\partial f_i}{\partial q_j}$$
-   
-   Where $\mathbf{q} = [x, y, z, \alpha, \beta, \gamma]^T$ are platform coordinates
 
-3. **Iteration formula:**
-   
-   $$\mathbf{q}_{k+1} = \mathbf{q}_k - J^{-1}(\mathbf{q}_k) \mathbf{f}(\mathbf{q}_k)$$
-   
-   **Convergence criteria:** $|\mathbf{f}(\mathbf{q})| < 10^{-12}$ (micrometer precision)
+   $J_{ij}$ says how fast error $i$ changes when pose number $j$ changes. It is a $6 \times 6$ matrix.
 
-4. **Initial guess strategy:**
-   
-   Use previous position, or geometric approximation:
-   - Position: centroid of actuator vectors
-   - Orientation: minimize orientation error metric
+3. **The correction step:**
+
+   To find where a curve crosses zero, follow its tangent to the axis and repeat from there. Newton-Raphson does this in six dimensions. The inverse $J^{-1}$ turns six errors into six corrections:
+
+   $$\mathbf{q}_{k+1} = \mathbf{q}_k - J^{-1}(\mathbf{q}_k)\, \mathbf{f}(\mathbf{q}_k)$$
+
+   **When to stop:** a length error $\Delta L$ gives $f_i \approx 2 L_i\, \Delta L$. For $0.1\ \mu\text{m}$ on a 515.1 mm leg:
+
+   $$f_i \approx 2 \times 515.1 \times 0.0001 = 0.10\ \text{mm}^2$$ ✅
+
+4. **Where to start, and when it fails:**
+
+   Start from the pose of the cycle before, which is very close. Where $J$ has no inverse the method fails. Step 3 shows that the layout of Step 1 is such a case.
 
 </Steps>
 
@@ -326,34 +282,56 @@ Let's design a precision Stewart Platform for semiconductor manufacturing.
 
 <Steps>
 
-1. **Jacobian matrix formulation:**
-   
-   **Platform Jacobian (6×6):**
-   $$J_p = \begin{bmatrix} \mathbf{u}_1^T & (\mathbf{P}_1 × \mathbf{u}_1)^T \\ \vdots & \vdots \\ \mathbf{u}_6^T & (\mathbf{P}_6 × \mathbf{u}_6)^T \end{bmatrix}$$
-   
-   Where $\mathbf{u}_i$ = unit vector along actuator i
+1. **The Jacobian of the platform:**
 
-2. **Singularity detection:**
-   
-   **Condition number:** $\kappa = \frac{\sigma_{max}(J_p)}{\sigma_{min}(J_p)}$
-   
-   **Singularity when:** $\kappa > 10^6$ or $\det(J_p) \approx 0$
+   Row $i$ of this matrix says how fast leg $i$ changes length when the platform moves:
 
-3. **Singularity types:**
-   
-   **Type 1:** Platform gains uncontrolled DoF
-   - Actuators become coplanar
-   - Platform can rotate about intersection line
-   
-   **Type 2:** Platform loses controllable DoF  
-   - Actuators become linearly dependent
-   - Infinite force required for certain motions
+   $$\dot{\mathbf{L}} = J_p \begin{bmatrix} \mathbf{v} \\ \boldsymbol{\omega} \end{bmatrix}, \qquad J_p = \begin{bmatrix} \mathbf{u}_1^T & (\mathbf{P}_1 \times \mathbf{u}_1)^T \\ \vdots & \vdots \\ \mathbf{u}_6^T & (\mathbf{P}_6 \times \mathbf{u}_6)^T \end{bmatrix}$$
 
-4. **Avoidance strategies:**
-   
-   - Monitor condition number during motion planning
-   - Maintain minimum distance from singular configurations
-   - Use redundant actuation when critical
+   $\dot{\mathbf{L}}$ holds the six leg speeds (mm/s), $\mathbf{v}$ is the velocity of the platform centre (mm/s) and $\boldsymbol{\omega}$ its angular velocity (rad/s). $\mathbf{u}_i$ is the unit vector along leg $i$, and $\mathbf{P}_i$ is the vector from the platform centre to platform joint $i$ (mm), along the base axes.
+
+2. **What singular means:**
+
+   A pose is singular when some motion of the platform changes no leg length. With all six legs locked the platform can still make that motion, and the legs cannot resist a load in that direction. The test is $\det(J_p) = 0$.
+
+   Near a singular pose engineers use the condition number $\kappa = \sigma_{max} / \sigma_{min}$. The singular values $\sigma$ are the gains of the matrix in its strongest and weakest directions. $\kappa = 1$ is ideal, and $\kappa$ above about $10^6$ is singular in practice. Divide the last three columns by $R_p = 100$ mm first, so that all columns have the same unit.
+
+3. **The test at the home pose:**
+
+   Leg 1 runs along $\mathbf{P}_1 + \mathbf{t} - \mathbf{B}_1 = (86.60 - 200,\ 50,\ 500) = (-113.40,\ 50,\ 500)$ mm, and its length is 515.1 mm:
+
+   $$\mathbf{u}_1 = \frac{(-113.40,\ 50,\ 500)}{515.1} = (-0.2201,\ 0.0971,\ 0.9706), \qquad \mathbf{P}_1 \times \mathbf{u}_1 = (48.53,\ -84.06,\ 19.41)\ \text{mm}$$
+
+   All six rows:
+
+   $$
+   J_p = \begin{bmatrix}
+   -0.2201 & 0.0971 & 0.9706 & 48.53 & -84.06 & 19.41 \\
+   -0.1941 & -0.1421 & 0.9706 & 97.06 & 0 & 19.41 \\
+   0.0260 & -0.2392 & 0.9706 & 48.53 & 84.06 & 19.41 \\
+   0.2201 & -0.0971 & 0.9706 & -48.53 & 84.06 & 19.41 \\
+   0.1941 & 0.1421 & 0.9706 & -97.06 & 0 & 19.41 \\
+   -0.0260 & 0.2392 & 0.9706 & -48.53 & -84.06 & 19.41
+   \end{bmatrix}
+   $$
+
+   Column 6 is exactly 20 times column 3. So a turn about the vertical axis, with a drop of 20 mm for each radian, cancels in every row. The platform can turn $1^\circ$ and drop 0.35 mm, and each leg changes by only 0.005 mm.
+
+   $$\det(J_p) = 0, \qquad \sigma = 2.42,\ 1.73,\ 1.73,\ 0,\ 0,\ 0$$ ✅
+
+   **This layout is singular at its home pose: the six legs control only three of the six motions.** The other two free motions are slides along x and y, each with a slight tilt. Every shifted pose gives the same three zeros, and every tilted pose gives at least one.
+
+   The cause is the shape: the platform hexagon is a small copy of the base hexagon. Another radius, height or angle $\psi$ does not help.
+
+4. **What a real platform changes:**
+
+   Its joints sit in three pairs, with the platform pairs halfway between the base pairs, so the legs form a zigzag of triangles, as in a bridge truss.
+
+   Keep both circles. Put the base joints $10^\circ$ each side of $0^\circ$, $120^\circ$ and $240^\circ$, and the platform joints $10^\circ$ each side of $60^\circ$, $180^\circ$ and $300^\circ$. The leg from the base joint at $10^\circ$ goes to the platform joint at $50^\circ$. The same test gives:
+
+   $$L_{home} = 519.0\ \text{mm}, \qquad \det(J_p) = -7.3 \times 10^5, \qquad \sigma = 2.36 \text{ to } 0.43, \qquad \kappa = 5.5$$ ✅
+
+   No singular value is zero. The same $1^\circ$ turn with its drop now changes leg lengths by up to 0.76 mm. A sound layout can still have singular poses inside its travel, so calculate $\kappa$ along every planned path.
 
 </Steps>
 
@@ -366,37 +344,18 @@ Let's design a precision Stewart Platform for semiconductor manufacturing.
 
 <Steps>
 
-1. **Parameter error model:**
-   
-   **Geometric parameters to calibrate:**
-   - Base joint positions: $\mathbf{B}_i$ (18 parameters)
-   - Platform joint positions: $\mathbf{P}_i$ (18 parameters)  
-   - Actuator zero positions: $L_{i,0}$ (6 parameters)
-   - 42 total parameters
+1. **What must be measured:**
 
-2. **Measurement model:**
-   
-   For pose measurement $\mathbf{m}_j$:
-   $$\mathbf{m}_j = \mathbf{h}(\mathbf{p}_j, \boldsymbol{\theta}) + \boldsymbol{\epsilon}_j$$
-   
-   Where:
-   - $\mathbf{h}()$ = Forward kinematics function
-   - $\boldsymbol{\theta}$ = Parameter vector
-   - $\boldsymbol{\epsilon}_j$ = Measurement noise
+   A real joint sits some hundredths of a millimetre from its place on the drawing, and that error goes directly into the pose. So the real dimensions are measured:
 
-3. **Least squares optimization:**
-   
-   **Cost function:**
-   $$\min_{\boldsymbol{\theta}} \sum_{j=1}^n |\mathbf{m}_j - \mathbf{h}(\mathbf{p}_j, \boldsymbol{\theta})|^2$$
-   
-   **Solution:** Levenberg-Marquardt nonlinear optimization
+   - Base joints $\mathbf{B}_i$: $6 \times 3 = 18$ numbers
+   - Platform joints $\mathbf{P}_i$: $6 \times 3 = 18$ numbers
+   - Leg length at its zero mark, $L_{i,0}$: 6 numbers
+   - Total: $18 + 18 + 6 = 42$ parameters ✅
 
-4. **Calibration procedure:**
-   
-   1. Move to 50+ precisely measured poses
-   2. Record actuator lengths and actual poses  
-   3. Optimize parameters to minimize prediction error
-   4. Validate with independent test poses
+2. **Least squares fit:**
+
+   Measure 50 or more poses with an outside instrument such as a laser tracker. Each pose gives 6 numbers, so 50 poses give $50 \times 6 = 300$ equations for 42 unknowns, and the extra equations average out the noise. ✅ A least squares solver finds the 42 parameters that fit the measured poses best.
 
 </Steps>
 
@@ -409,24 +368,18 @@ Let's design a precision Stewart Platform for semiconductor manufacturing.
 
 <CardGrid>
   <Card title="Kinematic Modeling" icon="approve">
-    **DH parameters:** Systematic frame assignment  
-    **Matrix methods:** Elementary transformation composition  
-    **Forward kinematics:** Newton-Raphson iteration  
-    **Status:** Robust numerical solution
+    **Home leg length:** 515.1 mm, inside the actuator range  
+    **Inverse kinematics:** one square root for each leg
   </Card>
-  
-  <Card title="Parallel Mechanism Analysis" icon="information">
-    **Constraint equations:** 6 nonlinear equations  
-    **Singularity detection:** Jacobian condition monitoring  
-    **Workspace analysis:** 6D reachable space  
-    **Status:** Complete parallel analysis
+
+  <Card title="Singularity Result" icon="information">
+    **Evenly spaced layout:** $\det(J_p) = 0$, three of six motions free  
+    **Paired layout:** $\kappa = 5.5$, all six motions controlled
   </Card>
-  
+
   <Card title="Precision Engineering" icon="star">
-    **Calibration:** 42-parameter identification  
-    **Accuracy:** $\pm 1\,\mu$m positioning achieved  
-    **Stiffness:** >100 N/$\mu$m structural performance  
-    **Status:** Production-ready system
+    **Calibration:** 42 parameters from 50 or more poses  
+    **$\pm 1\,\mu\text{m}$ and $100\ \text{N}/\mu\text{m}$:** not possible with the first layout, and not proven here for the second
   </Card>
 </CardGrid>
 
@@ -437,99 +390,7 @@ Let's design a precision Stewart Platform for semiconductor manufacturing.
 
 ### Systematic Modeling Methodology
 
-<BionicText method="advanced" intensity="medium" class="highlight">
-Complex mechanisms with multiple interconnected bodies require systematic modeling approaches. Elementary matrices provide the building blocks, while constraint equations define the relationships between components.
-</BionicText>
-
-<Tabs>
-  <TabItem label="Modular Approach">
-    
-    **Component-based modeling:**
-    
-    1. **Identify elementary motions:** Pure translations, rotations
-    2. **Create elementary matrices:** For each primitive motion
-    3. **Compose transformations:** Multiply matrices in sequence  
-    4. **Add constraints:** Impose kinematic relationships
-    5. **Solve system:** Forward/inverse kinematics
-    
-    **Benefits:** Modular, reusable, systematic
-    
-  </TabItem>
-  <TabItem label="Constraint Management">
-    
-    **Types of constraints:**
-    
-    **Geometric constraints:** Fixed distances, angles
-    $$|\mathbf{p}_A - \mathbf{p}_B| = L_{constant}$$
-    
-    **Kinematic constraints:** Joint limitations  
-    $$\theta_{min} ≤ \theta_i ≤ \theta_{max}$$
-    
-    **Dynamic constraints:** Force/torque limits
-    $$\tau_{min} ≤ \tau_i ≤ \tau_{max}$$
-    
-  </TabItem>
-  <TabItem label="Validation Methods">
-    
-    **Model verification:**
-    
-    1. **Kinematic consistency:** Check constraint satisfaction
-    2. **Workspace validation:** Compare predicted vs. actual reachability
-    3. **Singularity verification:** Test condition number predictions
-    4. **Calibration accuracy:** Measure residual positioning errors
-    
-    **Acceptance criteria:** Sub-millimeter accuracy for precision applications
-    
-  </TabItem>
-</Tabs>
-
-### Computational Implementation
-
-<Tabs>
-  <TabItem label="Numerical Methods">
-    
-    **Forward kinematics solutions:**
-    
-    **Newton-Raphson:** Fast convergence, requires good initial guess
-    $$\mathbf{x}_{k+1} = \mathbf{x}_k - J^{-1}\mathbf{f}(\mathbf{x}_k)$$
-    
-    **Levenberg-Marquardt:** Robust convergence, slower  
-    $$\mathbf{x}_{k+1} = \mathbf{x}_k - (J^TJ + \lambda I)^{-1}J^T\mathbf{f}(\mathbf{x}_k)$$
-    
-    **Continuation methods:** For multiple solutions
-    
-  </TabItem>
-  <TabItem label="Matrix Operations">
-    
-    **Computational efficiency:**
-    
-    - **Sparse matrices:** Exploit structure for large systems
-    - **Block operations:** Process transformation submatrices  
-    - **Parallel computation:** Distribute matrix multiplications
-    - **Caching:** Store frequently computed transformations
-    
-    **Numerical stability:**
-    - Monitor condition numbers
-    - Use robust decomposition methods
-    - Implement error checking
-    
-  </TabItem>
-  <TabItem label="Real-Time Considerations">
-    
-    **Performance optimization:**
-    
-    - **Predictive models:** Anticipate next positions
-    - **Interpolation:** Between computed solutions  
-    - **Lookup tables:** For common transformations
-    - **Hardware acceleration:** GPU matrix operations
-    
-    **Control integration:**
-    - Real-time kinematics at 1 kHz+
-    - Smooth trajectory generation
-    - Error feedback incorporation
-    
-  </TabItem>
-</Tabs>
+The same method serves any mechanism of several bodies. Multiply elementary matrices along each chain. Where chains close a loop, write a constraint, such as $|\mathbf{p}_A - \mathbf{p}_B| = L$ for a link of fixed length $L$ between points A and B. Then solve, and compare the model with the machine at measured poses.
 
 ## Design Guidelines for Systematic Modeling
 
@@ -538,78 +399,26 @@ Complex mechanisms with multiple interconnected bodies require systematic modeli
 
 ### DH Parameter Best Practices
 
-:::note[Systematic DH Assignment Rules]
-1. **Follow standard conventions** consistently throughout analysis
-2. **Document frame assignments** with clear diagrams and parameter tables  
-3. **Validate transformations** by checking known poses and limits
-4. **Use symbolic computation** when possible for parameter derivation
-5. **Implement numerical checks** for matrix orthogonality and scaling
+:::note[Rules for a DH table]
+1. Write the convention at the top of every table.
+2. Test each matrix at a pose you can check by hand, such as the home pose.
+3. Check that each rotation block has columns of length 1 and a determinant of $+1$.
 :::
 
 ### Parallel Mechanism Design Principles
 
-<Tabs>
-  <TabItem label="Geometric Design">
-    
-    **Optimization objectives:**
-    
-    - **Workspace maximization:** Larger reachable volume
-    - **Isotropy improvement:** Uniform performance in all directions  
-    - **Singularity avoidance:** Maintain condition number < 100
-    - **Stiffness optimization:** Maximize structural rigidity
-    
-    **Design variables:**
-    - Platform dimensions and joint locations
-    - Actuator mounting angles and positions
-    - Operating height and pose ranges
-    
-  </TabItem>
-  <TabItem label="Analysis Tools">
-    
-    **Essential analysis capabilities:**
-    
-    1. **Forward kinematics solver:** Robust numerical methods
-    2. **Inverse kinematics:** Direct calculation with validation
-    3. **Jacobian analysis:** Condition number monitoring  
-    4. **Workspace mapping:** 6D reachable space visualization
-    5. **Singularity detection:** Real-time monitoring system
-    6. **Calibration tools:** Parameter identification algorithms
-    
-  </TabItem>
-  <TabItem label="Implementation Strategy">
-    
-    **Development sequence:**
-    
-    1. **Kinematic modeling:** Elementary matrices and DH parameters
-    2. **Constraint formulation:** Parallel mechanism equations
-    3. **Numerical solvers:** Forward kinematics algorithms  
-    4. **Singularity analysis:** Jacobian monitoring systems
-    5. **Calibration procedures:** Parameter identification methods
-    6. **Real-time integration:** Control system interface
-    
-  </TabItem>
-</Tabs>
+Test the joint layout with the Jacobian before any other work. Then calculate the condition number and the six leg lengths over the whole workspace, tilted poses included.
 
 ## Summary and Next Steps
 
 <InArticleAd />
 
 
-In this lesson, you learned to:
+- Four DH numbers place one frame on the next: a turn about z, a shift along z, a shift along x and a turn about x, always in that order.
+- A parallel mechanism has one length equation for each leg. Leg lengths from the pose are direct. The pose from the leg lengths needs an iteration.
+- The Jacobian shows whether the legs control every motion. The evenly spaced layout fails that test, and a paired layout passes it.
 
-1. **Apply** DH parameters for systematic kinematic chain representation and analysis
-2. **Construct** elementary transformation matrices for complex mechanism modeling  
-3. **Analyze** parallel mechanisms using constraint-based mathematical approaches
-4. **Design** Stewart Platform systems with precision positioning capabilities
-
-**Key Systematic Insights:**
-- DH parameters provide universal kinematic representation
-- Elementary matrices enable modular transformation composition
-- Parallel mechanisms require constraint-based analysis methods
-
-**Critical Foundation:** Systematic matrix methods enable reliable analysis of complex multi-body systems
-
-**Coming Next**: In Lesson 5, we'll analyze advanced spatial mechanisms including spherical joints, universal joints, and complex linkage systems through humanoid robot hand design, exploring multi-DOF joint modeling and workspace optimization.
+**Coming next:** [Advanced Spatial Mechanisms](/education/spatial-mechanics/advanced-spatial-mechanisms/) takes these tools to ball joints, universal joints and the fingers of a robot hand.
 
 
 

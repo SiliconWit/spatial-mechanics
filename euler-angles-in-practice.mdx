@@ -1,0 +1,915 @@
+---
+title: "Lesson 3.2: Euler Angles in Practice"
+description: "Describe an orientation with three angles, state which convention is in use, extract the angles from a rotation matrix, and find and avoid the pose at which the angles fail (gimbal lock)."
+contributors: "sam-macharia,andrew-kibor,jack-kojiro"
+pubDate: 2025-11-21
+tags: ["spatial-mechanics", "euler-angles", "gimbal-lock", "roll-pitch-yaw", "robotic-welding", "drone-gimbal"]
+excerpt: "Euler angle conventions (ZYX and ZYZ), extraction of the angles from a rotation matrix, and gimbal lock, worked on a robot that welds around a pipe and on a drone camera gimbal."
+heroImage: "https://cdn.siliconwit.com/education/spatial-mechanics/spatial-rotations-transformations-lesson.png"
+---
+
+import SpatialMechanicsComments from '../../../../components/spatial-mechanics/SpatialMechanicsComments.astro';
+import TawkWidget from '../../../../components/TawkWidget.astro';
+import UniversalContentContributors from '../../../../components/UniversalContentContributors.astro';
+import InArticleAd from '../../../../components/InArticleAd.astro';
+import Copyright from '../../../../components/Copyright.astro';
+import BionicText from '../../../../components/BionicText.astro';
+import TailwindWrapper from '../../../../components/TailwindWrapper.jsx';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/starlight/components';
+
+<UniversalContentContributors 
+  contributors={frontmatter.contributors}
+/>
+
+
+A welding robot follows a seam around a pipe. Near the top of the pipe the torch moves by two degrees, and two of the three angles that the controller logs jump by half a turn. A wrist joint spins to follow them, and the weld is spoiled. Nobody commanded a sudden motion. Three angles are the easy way to give an orientation to a machine, and they fail at one pose. This lesson shows how to use them safely: how to state the convention, how to read the angles from a rotation matrix, and where the bad pose lies for a pipe weld and for a drone camera. #EulerAngles #GimbalLock #RollPitchYaw
+
+## Learning Objectives
+
+By the end of this lesson, you will be able to:
+
+1. **State** an Euler angle convention completely: the axes, their order, and whether they are fixed or moving
+2. **Build** a rotation matrix from three Euler angles in the ZYX or the ZYZ sequence
+3. **Extract** ZYX Euler angles from a rotation matrix
+4. **Find** the gimbal lock pose of a sequence and plan a path that avoids it
+5. **Calculate** a compensating turn from the transpose of a rotation matrix
+
+## Fundamental Theory: Three Angles for One Orientation
+
+<InArticleAd />
+
+
+A rotation matrix has nine numbers, and a person cannot read a tilt from them. Three angles are easier to read, so robot pendants and drone screens show three angles. There are two costs: three angles mean nothing until the convention is stated, and every convention has one pose at which it fails.
+
+**What this lesson takes from the lesson on rotation matrices.** The matrices $R_x(\alpha)$, $R_y(\beta)$ and $R_z(\gamma)$ turn a frame about the X, Y and Z axes. A rotation matrix holds the directions of the turned axes as its columns, and its inverse is its transpose. A turn about an axis of the moving frame is written on the right of the product. All of this is derived in [3D Rotation Matrices and Frames](/education/spatial-mechanics/spatial-rotations-transformations/).
+
+### Euler Angle Representations
+
+Euler angles are three turns made one after another, each about one axis. Different fields choose different axes and a different order. They also give the axes different letters, so the words roll, pitch and yaw do not fix the mathematics.
+
+
+:::note[Important: Coordinate System Conventions Matter]
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+    <img src="https://cdn.siliconwit.com/education/spatial-mechanics/roll-pitch-yaw.gif" alt="Animation of an aircraft model that rolls, pitches and yaws about its three body axes, with labels in English and Polish" style={{ maxWidth: '100%', height: 'auto' }} />
+  </TailwindWrapper>
+</div>
+
+The motions called **roll**, **pitch** and **yaw** are the same everywhere, but the axis letter (X, Y or Z) that belongs to each motion depends on the coordinate system. Before you use the angles of a document, a sensor or a controller, find which convention it uses. Two common ones:
+
+**Aerospace/Aviation Convention:**
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+    <img src="https://cdn.siliconwit.com/education/spatial-mechanics/aerospace-aviation-xyz-convention.svg" alt="Aerospace convention: roll about the X axis, pitch about the Y axis, yaw about the Z axis" style={{ maxWidth: '100%', height: 'auto' }} />
+  </TailwindWrapper>
+</div>
+- **Axes:** X = forward (nose), Y = right (wing), Z = down (belly)
+- **Rotations:** Roll = rotation about X (longitudinal), Pitch = rotation about Y (lateral/horizontal), Yaw = rotation about Z (vertical)
+
+**Mathematics/Robotics Convention *(used in this course)*:**
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+    <img src="https://cdn.siliconwit.com/education/spatial-mechanics/math-robotics-xyz-convention.svg" alt="Mathematics and robotics convention: roll about the Z axis, pitch about the X axis, yaw about the Y axis" style={{ maxWidth: '100%', height: 'auto' }} />
+  </TailwindWrapper>
+</div>
+- **Axes:** X = right, Y = up, Z = forward
+- **Rotations:** Roll = rotation about Z (longitudinal), Pitch = rotation about X (lateral/horizontal), Yaw = rotation about Y (vertical)
+
+**Key point:** roll is banking (a turn about the axis that points forward), pitch is nodding (nose up or down), and yaw is turning left or right. The letter of each axis depends on the coordinate system.
+
+:::
+
+<Tabs>
+  <TabItem label="ZYX Convention">
+
+    <Card title="ZYX Euler Angles" icon="document">
+    **Sequential rotations:**
+    1. Rotate $\gamma$ about Z-axis (Roll in Math/Robotics convention)
+    2. Rotate $\beta$ about new Y-axis (Yaw in Math/Robotics convention)
+    3. Rotate $\alpha$ about final X-axis (Pitch in Math/Robotics convention)
+
+    **Combined rotation matrix:**
+    $$R_{ZYX}(\gamma, \beta, \alpha) = R_z(\gamma) R_y(\beta) R_x(\alpha)$$
+
+    **Physical Meaning:** Commonly used in robotics and computer graphics. In the aerospace convention this same sequence is called yaw-pitch-roll.
+
+    **Note:** Each rotation is about an axis of the moving frame, so each new matrix is **post-multiplied**: the matrices appear left to right in the order Z, Y, X. The same matrix also describes rotations about the fixed axes taken in the reverse order (X first, then Y, then Z).
+    </Card>
+
+  </TabItem>
+  <TabItem label="ZYZ Convention">
+
+    <Card title="ZYZ Euler Angles (Classical)" icon="document">
+    **Sequential rotations:**
+    1. Rotate $\gamma$ about Z-axis (first Z rotation)
+    2. Rotate $\beta$ about new Y-axis (nutation angle)
+    3. Rotate $\alpha$ about final Z-axis (second Z rotation)
+
+    **Combined rotation matrix:**
+    $$R_{ZYZ}(\gamma, \beta, \alpha) = R_z(\gamma) R_y(\beta) R_z(\alpha)$$
+
+    **Physical Meaning:** Classical mechanics convention, particularly useful for:
+    - Gyroscope orientation analysis
+    - Spacecraft attitude control
+    - Systems with natural symmetry about one axis
+    </Card>
+
+  </TabItem>
+</Tabs>
+
+### Extracting the Angles From a Matrix
+
+A path planner or a camera gives an orientation as a matrix, and the controller asks for three angles. So the product $R_z(\gamma) R_y(\beta) R_x(\alpha)$ must be read backwards. Three of its entries make this possible. For $R = [r_{ij}]$, where $r_{ij}$ is the entry in row $i$ and column $j$:
+
+- $\beta = \arcsin(-r_{31})$, because $r_{31} = -\sin\beta$ and contains no other angle
+- $\alpha = \arctan2(r_{32}, r_{33})$, because $r_{32} = \cos\beta\sin\alpha$ and $r_{33} = \cos\beta\cos\alpha$
+- $\gamma = \arctan2(r_{21}, r_{11})$, because $r_{21} = \sin\gamma\cos\beta$ and $r_{11} = \cos\gamma\cos\beta$
+
+Here $\arctan2(y, x)$ is the four-quadrant arctangent: it returns the angle of the point $(x, y)$ over the full range $-180^\circ$ to $180^\circ$, using the signs of both arguments.
+
+In both arctangents the factor $\cos\beta$ cancels. When $\cos\beta = 0$, all four of those entries are zero and the two formulas have nothing to read.
+
+### Gimbal Lock
+
+A gimbal is a ring that turns on a pivot, and a camera mount has one ring inside the next. Three rings on three different axes turn a camera in three different ways. **Gimbal lock** is the pose in which two of the three axes lie on one line, so that only two ways of turning are left. Euler angles are three turns about three axes, so they have the same weak pose.
+
+- **ZYX singularity:** $\beta = \pm 90^\circ$ (the middle rotation: the first and third axes become parallel)
+- **ZYZ singularity:** $\beta = 0^\circ$ or $180^\circ$
+
+At that pose the three angles cannot be found uniquely, and near it a small change of orientation causes a large change of the angles. The reason is in the matrix. At $\beta = +90^\circ$, $R_z(\gamma) R_y(\beta) R_x(\alpha)$ contains $\alpha$ and $\gamma$ only as the difference $\alpha - \gamma$. At $\beta = -90^\circ$ it contains only the sum $\alpha + \gamma$. One number is left where there were two.
+
+**Avoidance strategies:**
+- Plan the path so that it does not pass through the singular pose
+- Change to another Euler angle sequence near the singularity
+- Store the orientation as a quaternion, which has no singularity (see [Orientation and Quaternions](/education/robotics/orientation-quaternions/))
+
+
+## Application 3: Robotic Welding of Pipe Joints (Manufacturing)
+
+<InArticleAd />
+
+
+A welding robot must weld all the way around a horizontal pipe. This is called orbital welding. The weld is sound only if the torch stays perpendicular to the pipe surface, so the controller needs the torch orientation at each point of the path, as three angles.
+
+:::note[System Problem Statement]
+- **Configuration:** 3-axis welding robot with welding torch
+- **Workpiece:** 200mm diameter horizontal steel pipe (aligned with X-axis)
+- **Task:** Calculate torch orientation at 4 key waypoints (top, side, bottom, side) around pipe circumference
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+	![A welding torch at work on the round joint of a steel pipe](https://cdn.siliconwit.com/education/spatial-mechanics/robotic-pipe-welding.png)
+  </TailwindWrapper>
+</div>
+**What we need to calculate:**
+1. **Surface normal vectors** at 4 waypoints around pipe circumference $(0^\circ, 90^\circ, 180^\circ, 270^\circ)$
+2. **Tool orientation matrices** ensuring torch perpendicularity to surface
+3. **Euler angle sequences** (ZYX convention) for robot controller
+4. **Verification** that torch remains perpendicular to pipe surface
+
+**Key Question:** How do we systematically calculate 3D rotation matrices to maintain torch perpendicularity at different positions around a cylindrical surface?
+:::
+
+<Card title="Equivalent System Model" icon="document">
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+	![3D plot of the pipe along the X axis with the tool frame of the torch drawn at the waypoints 0, 90, 180 and 270 degrees](https://cdn.siliconwit.com/education/spatial-mechanics/orbital_welding_tool_frames.svg)
+  </TailwindWrapper>
+</div>
+**Given:**
+- **Pipe parameters:** Radius $R = 100\ \text{mm}$, horizontal pipe aligned with X-axis
+- **Pipe centerline direction:** $\hat{p} = (1, 0, 0)$ (along X-axis)
+- **Starting point:** $\theta = 0^\circ$ at top of pipe (normal pointing in +Y direction, upward)
+- **Torch requirements:** Torch Z-axis must align with surface normal (pointing radially outward from pipe)
+- **Waypoints:** 4 cardinal points ($\theta = 0^\circ$, $90^\circ$, $180^\circ$, $270^\circ$)
+- **Coordinate system:** YZ-plane is perpendicular to pipe axis
+</Card>
+
+
+The pipe, seen from its left end. The +X axis goes into the page, and the angle $\theta$ grows clockwise from the top.
+
+```text
+                Y (up)
+                ▲      θ = 0°, top
+                │
+           ╭────┼────╮
+           │    │    │
+ θ = 270°  │    └────┼────► Z    θ = 90°
+           │  pipe   │
+           ╰─────────╯
+              θ = 180°, bottom
+```
+
+
+### Step 1: Surface Normal Calculation at Waypoints
+
+<details>
+<summary>**Click to reveal surface normal calculations**</summary>
+
+<Steps>
+
+1. **Understanding the coordinate system and notation:**
+
+   **Coordinate system (right-handed):**
+   - The **X-axis** runs horizontally from left to right, along the pipe
+   - The **Y-axis** points up
+   - The **Z-axis** points out of the paper toward you, when the XY plane is drawn on the paper
+   - The circular cross-section of the pipe lies in the **YZ-plane**
+
+   **Vector notation:**
+   - $\hat{x} = (1, 0, 0)$, $\hat{y} = (0, 1, 0)$ and $\hat{z} = (0, 0, 1)$ are **unit vectors** (length 1) along the three axes
+   - $\hat{n}$ is the **unit normal vector**: perpendicular to the pipe surface, pointing radially outward
+
+   **Angular position $\theta$ convention:**
+   - **$\theta = 0^\circ$ is the top of the pipe**, where the normal points straight up (+Y)
+   - $\theta$ increases **clockwise** when viewed from the left (looking along the pipe in the +X direction)
+   - Any start point would serve. The top is a choice.
+
+
+2. **Geometric reasoning: where does the normal point?**
+
+   Imagine standing at the left end of the pipe, looking at the circular cross-section in the YZ-plane:
+
+   - **At $\theta = 0^\circ$ (top):** Normal points **straight up**, the +Y-direction: $\hat{n} = \hat{y} = (0, 1, 0)$
+   - **At $\theta = 90^\circ$ (toward you):** Normal points **out of paper**, the +Z-direction: $\hat{n} = \hat{z} = (0, 0, 1)$
+   - **At $\theta = 180^\circ$ (bottom):** Normal points **straight down**, the -Y-direction: $\hat{n} = -\hat{y} = (0, -1, 0)$
+   - **At $\theta = 270^\circ$ (away from you):** Normal points **into paper**, the -Z-direction: $\hat{n} = -\hat{z} = (0, 0, -1)$
+
+3. **Deriving the formula for surface normal:**
+
+   Looking at the circular cross-section in the YZ-plane, the normal vector rotates around the circle.
+
+   **At angle $\theta$ measured clockwise from the top:**
+   - The **vertical component** (Y) starts at 1, decreases: this follows **cosine**
+   - The **Z component** (out of paper) starts at 0, increases: this follows **sine**
+
+   **General formula:**
+   $$\hat{n}(\theta) = \cos\theta \cdot \hat{y} + \sin\theta \cdot \hat{z}$$
+
+   This means: "Mix the up-direction ($\hat{y}$) and out-of-paper direction ($\hat{z}$) using cosine and sine to get the correct angle."
+
+4. **Calculating surface normal at $\theta = 0^\circ$ (top of pipe):**
+
+   **Substitute values:** $\cos(0^\circ) = 1$ and $\sin(0^\circ) = 0$
+
+   $$\hat{n}(0^\circ) = 1 \cdot \hat{y} + 0 \cdot \hat{z} = \hat{y} = (0, 1, 0)$$ ✅
+
+5. **Calculating surface normal at $\theta = 90^\circ$ (side toward you):**
+
+   **Substitute values:** $\cos(90^\circ) = 0$ and $\sin(90^\circ) = 1$
+
+   $$\hat{n}(90^\circ) = 0 \cdot \hat{y} + 1 \cdot \hat{z} = \hat{z} = (0, 0, 1)$$ ✅
+
+
+6. **General formula in coordinate form:**
+
+   $$\hat{n}(\theta) = \cos\theta \cdot (0,1,0) + \sin\theta \cdot (0,0,1) = (0, \cos\theta, \sin\theta)$$
+
+   Written as a column vector:
+   $$\hat{n}(\theta) = \begin{bmatrix} 0 \\ \cos\theta \\ \sin\theta \end{bmatrix}$$ ✅
+
+7. **All 4 waypoint normal vectors:**
+
+   | Point | $\theta$ (°) | Calculation | $n_x$ | $n_y$ | $n_z$ | Physical Direction | $\lVert n \rVert$ |
+   |-------|-------|-------------|---------|---------|---------|-------------------|-------|
+   | 0 | 0 | $(0, \cos 0^\circ, \sin 0^\circ)$ | 0 | 1 | 0 | Top (+Y) | 1.000 ✅ |
+   | 1 | 90 | $(0, \cos 90^\circ, \sin 90^\circ)$ | 0 | 0 | 1 | Side (+Z, toward you) | 1.000 ✅ |
+   | 2 | 180 | $(0, \cos 180^\circ, \sin 180^\circ)$ | 0 | -1 | 0 | Bottom (-Y) | 1.000 ✅ |
+   | 3 | 270 | $(0, \cos 270^\circ, \sin 270^\circ)$ | 0 | 0 | -1 | Side (-Z, away) | 1.000 ✅ |
+
+</Steps>
+
+</details>
+
+### Step 2: Tool Orientation Matrix Construction
+
+<details>
+<summary>**Click to reveal orientation matrix calculations**</summary>
+
+<Steps>
+
+1. **What is a "tool frame" and why do we need it?**
+
+   The welding torch carries its own frame: three perpendicular axes fixed to it. The directions of these axes, written in the world frame, say which way the torch points.
+
+   **Tool frame axis definitions:**
+   - **Z-axis (torch tip direction):** where the torch is aimed. It must align with the surface normal $\hat{n}(\theta)$, so that the torch is perpendicular to the pipe
+   - **X-axis (torch advance direction):** the welding direction, tangent to the pipe circumference in the YZ plane
+   - **Y-axis (pipe axis direction):** along the pipe axis $(1, 0, 0)$. It is calculated, to complete a right-handed coordinate system
+
+
+2. **Tool orientation at $\theta = 0^\circ$ (top of pipe):**
+
+   At the top, the surface normal points straight up, $\hat{n}(0^\circ) = (0, 1, 0)$, so the torch must point up too.
+
+   **Building the tool frame step-by-step:**
+
+   **Step 2a: Z-axis (where torch points):**
+   - Torch must be perpendicular to pipe surface
+   - At top of pipe, this means pointing upward (in +Y direction): $\mathbf{z}_{tool} = (0, 1, 0)$ ✅
+
+   **Step 2b: X-axis (welding direction, tangent to circle):**
+   - The torch moves around the pipe circumference in the YZ plane
+   - At the top ($\theta = 0^\circ$), moving clockwise when viewed from the left means moving in the +Z direction
+   - The tangent vector is: $\mathbf{x}_{tool} = (0, -\sin 0^\circ, \cos 0^\circ) = (0, 0, 1)$ ✅
+
+   **Step 2c: Y-axis (complete the frame):**
+   - Must be perpendicular to both X and Z axes
+   - We use the **cross product**: $\mathbf{y}_{tool} = \mathbf{z}_{tool} \times \mathbf{x}_{tool}$
+
+   **Cross product calculation:**
+   $$\mathbf{y}_{tool} = (0, 1, 0) \times (0, 0, 1)$$
+
+   Using cross product formula: $(a_1, a_2, a_3) \times (b_1, b_2, b_3) = (a_2 b_3 - a_3 b_2, a_3 b_1 - a_1 b_3, a_1 b_2 - a_2 b_1)$
+
+   $$= (1 \cdot 1 - 0 \cdot 0, 0 \cdot 0 - 0 \cdot 1, 0 \cdot 0 - 1 \cdot 0) = (1, 0, 0)$$ ✅
+
+   **Step 2d: Build the rotation matrix:**
+   - A rotation matrix has the tool frame axes as its **columns**
+   - Format: $R = [\mathbf{x}_{tool} | \mathbf{y}_{tool} | \mathbf{z}_{tool}]$ (three column vectors side-by-side)
+
+   $$
+   R_{tool}(0^\circ) = \begin{bmatrix}
+   \text{x-axis} & \text{y-axis} & \text{z-axis} \\
+   0 & 1 & 0 \\
+   0 & 0 & 1 \\
+   1 & 0 & 0
+   \end{bmatrix}
+   $$
+
+   **Physical meaning:** At the top of the pipe, the torch points upward (+Y), moves around the circumference toward +Z, with Y-axis pointing along the pipe (+X). ✅
+
+3. **Tool orientation at $\theta = 90^\circ$ (side toward you):**
+
+   At the side, the surface normal points out toward you, $\hat{n}(90^\circ) = (0, 0, 1)$, so the torch must point toward you.
+
+   **Building the tool frame:**
+
+   **Step 3a: Z-axis (where torch points):**
+   - Must point toward you (in +Z direction): $\mathbf{z}_{tool} = (0, 0, 1)$ ✅
+
+   **Step 3b: X-axis (welding direction, tangent to circle):**
+   - At $\theta = 90^\circ$, the tangent to the circle points downward (in -Y direction)
+   - The tangent vector is: $\mathbf{x}_{tool} = (0, -\sin 90^\circ, \cos 90^\circ) = (0, -1, 0)$ ✅
+
+   **Step 3c: Y-axis (cross product):**
+   $$\mathbf{y}_{tool} = \mathbf{z}_{tool} \times \mathbf{x}_{tool} = (0, 0, 1) \times (0, -1, 0)$$
+   $$= (0 \cdot 0 - 1 \cdot (-1), 1 \cdot 0 - 0 \cdot 0, 0 \cdot (-1) - 0 \cdot 0) = (1, 0, 0)$$ ✅
+
+   **Step 3d: Build the rotation matrix:**
+   $$
+   R_{tool}(90^\circ) = \begin{bmatrix}
+   0 & 1 & 0 \\
+   -1 & 0 & 0 \\
+   0 & 0 & 1
+   \end{bmatrix}
+   $$
+
+   **Physical meaning:** At $\theta = 90^\circ$, the torch points toward you (+Z), moves downward around the circumference (-Y), with Y-axis pointing along the pipe (+X). ✅
+
+4. **Complete the other waypoints ($\theta = 180^\circ$ and $270^\circ$):**
+
+   Following the same process for the bottom and other side:
+
+   **At $\theta = 180^\circ$ (bottom):**
+   - Surface normal: $\hat{n}(180^\circ) = (0, -1, 0)$ (points down)
+   - Z-axis: $(0, -1, 0)$
+   - X-axis (tangent): $(0, -\sin 180^\circ, \cos 180^\circ) = (0, 0, -1)$ (motion in -Z direction)
+   - Y-axis: $(0, -1, 0) \times (0, 0, -1) = (1, 0, 0)$
+
+   **Rotation matrix:**
+   $$R_{tool}(180^\circ) = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & -1 \\ -1 & 0 & 0 \end{bmatrix}$$
+
+   **At $\theta = 270^\circ$ (away from you):**
+   - Surface normal: $\hat{n}(270^\circ) = (0, 0, -1)$ (points away)
+   - Z-axis: $(0, 0, -1)$
+   - X-axis (tangent): $(0, -\sin 270^\circ, \cos 270^\circ) = (0, 1, 0)$ (motion in +Y direction, upward)
+   - Y-axis: $(0, 0, -1) \times (0, 1, 0) = (1, 0, 0)$
+
+   **Rotation matrix:**
+   $$R_{tool}(270^\circ) = \begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$
+
+5. **Summary table of all 4 waypoints:**
+
+   | $\theta$ (°) | Position | Torch Points | X-axis (tangent) | Y-axis (pipe) | Z-axis (normal) | $R_{tool}$ ($3 \times 3$ matrix) |
+   |-------|----------|--------------|------------------|---------------|-----------------|---------------------|
+   | 0 | Top | Up (+Y) | $(0,0,1)$ | $(1,0,0)$ | $(0,1,0)$ | $\begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ 1 & 0 & 0 \end{bmatrix}$ |
+   | 90 | Side | Toward you (+Z) | $(0,-1,0)$ | $(1,0,0)$ | $(0,0,1)$ | $\begin{bmatrix} 0 & 1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$ |
+   | 180 | Bottom | Down (-Y) | $(0,0,-1)$ | $(1,0,0)$ | $(0,-1,0)$ | $\begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & -1 \\ -1 & 0 & 0 \end{bmatrix}$ |
+   | 270 | Side | Away (-Z) | $(0,1,0)$ | $(1,0,0)$ | $(0,0,-1)$ | $\begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$ |
+
+6. **Important pattern to recognize:**
+
+   - **The second column is always $(1, 0, 0)$.** It is the tool Y-axis, which stays along the pipe X-axis at every waypoint.
+   - **The first column** (tool X-axis) follows the tangent of the circular path.
+   - **The third column** (tool Z-axis) follows the normal vector around the circle.
+
+   The torch moves on a circle in the YZ plane and points radially outward at every position.
+
+
+</Steps>
+
+</details>
+
+### Step 3: Euler Angle Extraction (ZYX Convention)
+
+<details>
+<summary>**Click to reveal Euler angle extraction**</summary>
+
+<Steps>
+
+1. **What are Euler angles and why do we need them?**
+
+   The rotation matrices describe the torch orientation, but the controller of this robot takes **three rotation angles**:
+   - **Pitch ($\alpha$):** Rotation about X-axis
+   - **Yaw ($\beta$):** Rotation about Y-axis
+   - **Roll ($\gamma$):** Rotation about Z-axis
+
+   **ZYX convention** means: turn about Z (roll), then about the new Y (yaw), then about the final X (pitch). The matrix is $R = R_z(\gamma) R_y(\beta) R_x(\alpha)$, as in the theory section.
+
+
+2. **The extraction formulas:**
+
+   Given rotation matrix $R = \begin{bmatrix} r_{11} & r_{12} & r_{13} \\ r_{21} & r_{22} & r_{23} \\ r_{31} & r_{32} & r_{33} \end{bmatrix}$:
+
+   These formulas extract the angles by looking at specific matrix elements:
+   - **Yaw ($\beta$):** $\beta = \arcsin(-r_{31})$ (looks at position row 3, column 1)
+   - **Pitch ($\alpha$):** $\alpha = \arctan2(r_{32}, r_{33})$ (looks at positions row 3, columns 2 & 3)
+   - **Roll ($\gamma$):** $\gamma = \arctan2(r_{21}, r_{11})$ (looks at positions rows 2 & 1, column 1)
+
+   **Important:** When $|r_{31}| = 1$, we encounter a **gimbal lock singularity** where pitch and roll become ambiguous.
+
+   **Check:** build $R$ from $\gamma = 30^\circ$, $\beta = 20^\circ$, $\alpha = 10^\circ$. Then $r_{31} = -\sin 20^\circ = -0.342$, $r_{32} = 0.163$, $r_{33} = 0.925$, $r_{21} = 0.470$, $r_{11} = 0.814$. The formulas return $\beta = \arcsin(0.342) = 20^\circ$, $\alpha = \arctan2(0.163, 0.925) = 10^\circ$, $\gamma = \arctan2(0.470, 0.814) = 30^\circ$ ✅
+
+3. **Extracting Euler angles at $\theta = 0^\circ$ (top of pipe):**
+
+   **Our rotation matrix $R_{tool}(0^\circ)$, with its elements labelled:**
+   $$R = \begin{bmatrix} r_{11}=0 & r_{12}=1 & r_{13}=0 \\ r_{21}=0 & r_{22}=0 & r_{23}=1 \\ r_{31}=1 & r_{32}=0 & r_{33}=0 \end{bmatrix}$$
+
+   **Calculating yaw:**
+   $$\beta = \arcsin(-r_{31}) = \arcsin(-1) = -90^\circ$$
+
+   **Gimbal lock detected.** When $|r_{31}| = 1$, we have a singularity. At this configuration, pitch and roll rotations become geometrically equivalent, so we set $\gamma = 0$ by convention and solve for $\alpha$:
+
+   For gimbal lock at $\beta = -90^\circ$:
+   $$\alpha = \arctan2(-r_{12}, r_{22}) = \arctan2(-1, 0) = -90^\circ$$
+
+   **Result:** (pitch, yaw, roll) = $(-90^\circ, -90^\circ, 0^\circ)$
+
+   **Physical meaning:** This is a singular configuration where multiple angle combinations produce the same orientation. The robot controller must handle this carefully.
+
+4. **Extracting Euler angles at $\theta = 90^\circ$ (side toward you):**
+
+   **Our rotation matrix $R_{tool}(90^\circ)$, with its elements labelled:**
+   $$R = \begin{bmatrix} r_{11}=0 & r_{12}=1 & r_{13}=0 \\ r_{21}=-1 & r_{22}=0 & r_{23}=0 \\ r_{31}=0 & r_{32}=0 & r_{33}=1 \end{bmatrix}$$
+
+   **Calculating yaw:**
+   $$\beta = \arcsin(-r_{31}) = \arcsin(0) = 0^\circ$$ ✅
+
+   **Calculating pitch:**
+   $$\alpha = \arctan2(r_{32}, r_{33}) = \arctan2(0, 1) = 0^\circ$$ ✅
+
+   **Calculating roll:**
+   $$\gamma = \arctan2(r_{21}, r_{11}) = \arctan2(-1, 0) = -90^\circ$$ ✅
+
+   **Result:** (pitch, yaw, roll) = $(0^\circ, 0^\circ, -90^\circ)$
+
+   **Physical meaning:** A pure roll of $-90^\circ$ about the Z-axis. The torch points toward you at the side of the pipe.
+
+5. **What about gimbal lock (singularities)?**
+
+   **The singular poses:** if yaw $\beta = \pm 90^\circ$, the formulas fail (gimbal lock).
+
+   **Checking for gimbal lock:**
+   - Singularity happens when $|r_{31}| = 1$
+   - At $\theta = 0^\circ$: $r_{31} = 1$, **gimbal lock**
+   - At $\theta = 90^\circ$: $r_{31} = 0$, safe ✅
+   - At $\theta = 180^\circ$: $r_{31} = -1$, **gimbal lock**
+   - At $\theta = 270^\circ$: $r_{31} = 0$, safe ✅
+
+6. **Summary: Euler angles for all 4 waypoints:**
+
+   Calculating for the remaining two waypoints ($\theta = 180^\circ$ and $270^\circ$) using the same formulas:
+
+   **At $\theta = 180^\circ$:** $R = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & -1 \\ -1 & 0 & 0 \end{bmatrix}$, $r_{31} = -1$, so gimbal lock at $\beta = 90^\circ$
+
+   Setting $\gamma = 0$: $\alpha = \arctan2(r_{12}, r_{22}) = \arctan2(1, 0) = 90^\circ$
+
+   Result: (pitch, yaw, roll) = $(90^\circ, 90^\circ, 0^\circ)$
+
+   **At $\theta = 270^\circ$:** $R = \begin{bmatrix} 0 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$, $r_{31} = 0$, so no singularity
+
+   $\beta = 0^\circ$, $\alpha = \arctan2(0, -1) = 180^\circ$, $\gamma = \arctan2(1, 0) = 90^\circ$
+
+   Result: (pitch, yaw, roll) = $(180^\circ, 0^\circ, 90^\circ)$
+
+   | Point | $\theta$ (°) | Position | Pitch $\alpha$ (°) | Yaw $\beta$ (°) | Roll $\gamma$ (°) | Robot Command | Singular? |
+   |-------|-------|----------|-------------|-----------|------------|---------------|-----------|
+   | 0 | 0 | Top | -90 | -90 | 0 | Avoid (gimbal lock) | Yes |
+   | 1 | 90 | Side (+Z) | 0 | 0 | -90 | "Roll $-90^\circ$" | No ✅ |
+   | 2 | 180 | Bottom | 90 | 90 | 0 | Avoid (gimbal lock) | Yes |
+   | 3 | 270 | Side (-Z) | 180 | 0 | 90 | "Pitch $180^\circ$, Roll $90^\circ$" | No ✅ |
+
+   **The key insight:**
+   - **Gimbal lock occurs at top and bottom** ($\theta = 0^\circ$ and $180^\circ$) where yaw = $\pm 90^\circ$
+   - At the sides ($\theta = 90^\circ$ and $270^\circ$), the configuration is non-singular
+
+</Steps>
+
+</details>
+
+### Step 4: Verification: Torch Perpendicularity Check
+
+<details>
+<summary>**Click to reveal verification calculations**</summary>
+
+<Steps>
+
+1. **Verification method:**
+
+   For each waypoint, verify that the torch Z-axis (third column of rotation matrix) equals the surface normal.
+
+2. **Waypoint $\theta = 0^\circ$ (top of pipe):**
+
+   **Expected:** Surface normal $\hat{n}(0^\circ) = (0, 1, 0)$ (pointing up)
+
+   **From rotation matrix:** the third column of $R_{tool}(0^\circ)$ is $(0, 1, 0)$ ✅
+
+   **Torch perpendicularity:** $\hat{n}(0^\circ) \cdot \mathbf{z}_{tool} = (0,1,0) \cdot (0,1,0) = 1.0$ ✅ (perfect alignment)
+
+3. **Waypoint $\theta = 90^\circ$ (side toward you):**
+
+   **Expected:** Surface normal $\hat{n}(90^\circ) = (0, 0, 1)$ (pointing toward you)
+
+   **From rotation matrix:** the third column of $R_{tool}(90^\circ)$ is $(0, 0, 1)$ ✅
+
+   **Torch perpendicularity:** $\hat{n}(90^\circ) \cdot \mathbf{z}_{tool} = (0,0,1) \cdot (0,0,1) = 1.0$ ✅ (perfect alignment)
+
+4. **All waypoints verification summary:**
+
+   | $\theta$ (°) | Surface Normal | Torch Z-axis | Dot Product | Perpendicular? |
+   |-------|----------------|--------------|-------------|----------------|
+   | 0 | $(0, 1, 0)$ | $(0, 1, 0)$ | 1.0 | ✅ Yes |
+   | 90 | $(0, 0, 1)$ | $(0, 0, 1)$ | 1.0 | ✅ Yes |
+   | 180 | $(0, -1, 0)$ | $(0, -1, 0)$ | 1.0 | ✅ Yes |
+   | 270 | $(0, 0, -1)$ | $(0, 0, -1)$ | 1.0 | ✅ Yes |
+
+</Steps>
+
+</details>
+
+:::note[Engineering Insight]
+**Practical solution:** start the weld from the side ($\theta = 90^\circ$) and keep the path slightly away from the exact top and bottom, where yaw = $\pm 90^\circ$. A controller that stores the orientation as a quaternion does not have this limit.
+
+The place of the singularity depends on how the tool frame is chosen. Another choice of tool frame moves it to another part of the path, and a path planner uses that freedom.
+:::
+
+## Application 4: Drone Camera Gimbal Stabilization (Aerial Photography)
+
+<InArticleAd />
+
+
+A drone tilts in the wind, and a camera fixed to its body would film the horizon in place of the ground. A 2-axis gimbal, a mount with two motors, must turn the camera against the tilt so that it keeps pointing straight down.
+
+:::note[System Problem Statement]
+- **Configuration:** 2-axis gimbal (roll, pitch) mounted on quadcopter drone
+- **Drone tilt:** Drone is tilted with roll = $10^\circ$ and pitch = $20^\circ$ (from wind or forward flight)
+- **Task:** Calculate gimbal compensation angles to keep camera pointing straight down
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+	![A camera gimbal for a drone, with its motors on separate axes](https://cdn.siliconwit.com/education/spatial-mechanics/wiris-drone-camera-gimbal.webp)
+  </TailwindWrapper>
+</div>
+**What we need to calculate:**
+1. **Drone orientation matrix** from Euler angles (roll and pitch only, no yaw)
+2. **Desired camera orientation** (pointing straight down in -Y direction)
+3. **Gimbal compensation matrix** $R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$
+4. **Gimbal Euler angles** (roll and pitch) extracted from compensation matrix
+5. **Verification** that camera points straight down after compensation
+
+**Key Question:** How do we use rotation matrix inversion to calculate gimbal stabilization commands that cancel out drone motion?
+:::
+
+<Card title="Equivalent System Model" icon="document">
+**Given:**
+- **Drone attitude:** Roll $\phi = 10^\circ$, Pitch $\theta = 20^\circ$, Yaw $\psi = 0^\circ$ (ignore yaw for simplicity)
+- **Camera desired orientation:** Pointing straight down (-Y direction)
+- **Coordinate system:** X = forward, Y = up, Z = right
+- **Gimbal convention:** Roll about X-axis, then Pitch about Y-axis
+</Card>
+
+### Step 1: Drone Orientation Matrix from Euler Angles
+
+<details>
+<summary>**Click to reveal drone orientation calculations**</summary>
+
+<Steps>
+
+1. **Understanding the problem:**
+
+   The drone body is tilted from level flight: roll $\phi = 10^\circ$ (banking to the right) and pitch $\theta = 20^\circ$ (nose up). A $3 \times 3$ matrix will describe this tilt relative to the ground. From it we find the turn that the gimbal must make.
+
+
+2. **Rotation sequence explanation:**
+
+   We apply rotations in this order:
+   1. **First: Roll** about X-axis by $\phi = 10^\circ$
+   2. **Second: Pitch** about Y-axis by $\theta = 20^\circ$
+   3. (Yaw is $0^\circ$ so we skip it)
+
+   **Combined formula:**
+   $$R_{drone} = R_y(\theta) \cdot R_x(\phi) = R_y(20^\circ) \cdot R_x(10^\circ)$$
+
+3. **Step-by-step: Roll rotation matrix (X-axis, $\phi = 10^\circ$):**
+
+   **Formula for X-axis rotation:**
+   $$R_x(\phi) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos\phi & -\sin\phi \\ 0 & \sin\phi & \cos\phi \end{bmatrix}$$
+
+   **Substitute $\phi = 10^\circ$:**
+   - $\cos(10^\circ) = 0.9848$
+   - $\sin(10^\circ) = 0.1736$
+
+   $$R_x(10^\circ) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.9848 & -0.1736 \\ 0 & 0.1736 & 0.9848 \end{bmatrix}$$ ✅
+
+   **Physical meaning:** Rotating $10^\circ$ about X-axis (banking right), like tilting your head to the right.
+
+4. **Step-by-step: Pitch rotation matrix (Y-axis, $\theta = 20^\circ$):**
+
+   **Formula for Y-axis rotation:**
+   $$R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix}$$
+
+   **Substitute $\theta = 20^\circ$:**
+   - $\cos(20^\circ) = 0.9397$
+   - $\sin(20^\circ) = 0.3420$
+
+   $$R_y(20^\circ) = \begin{bmatrix} 0.9397 & 0 & 0.3420 \\ 0 & 1 & 0 \\ -0.3420 & 0 & 0.9397 \end{bmatrix}$$ ✅
+
+   **Physical meaning:** Rotating $20^\circ$ about Y-axis (pitching up), like nodding your head upward.
+
+5. **Combining the rotations (matrix multiplication):**
+
+   $$R_{drone} = R_y(20^\circ) \cdot R_x(10^\circ)$$
+
+   $$= \begin{bmatrix} 0.9397 & 0 & 0.3420 \\ 0 & 1 & 0 \\ -0.3420 & 0 & 0.9397 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.9848 & -0.1736 \\ 0 & 0.1736 & 0.9848 \end{bmatrix}$$
+
+   **Matrix multiplication (showing key elements):**
+
+   **Element $(1,1)$:** $0.9397(1) + 0(0) + 0.3420(0) = 0.9397$
+
+   **Element $(1,2)$:** $0.9397(0) + 0(0.9848) + 0.3420(0.1736) = 0.0594$
+
+   **Element $(1,3)$:** $0.9397(0) + 0(-0.1736) + 0.3420(0.9848) = 0.3368$
+
+   **Element $(2,1)$:** $0(1) + 1(0) + 0(0) = 0$
+
+   **Element $(2,2)$:** $0(0) + 1(0.9848) + 0(0.1736) = 0.9848$
+
+   **Element $(2,3)$:** $0(0) + 1(-0.1736) + 0(0.9848) = -0.1736$
+
+   **Element $(3,1)$:** $-0.3420(1) + 0(0) + 0.9397(0) = -0.3420$
+
+   **Element $(3,2)$:** $-0.3420(0) + 0(0.9848) + 0.9397(0.1736) = 0.1631$
+
+   **Element $(3,3)$:** $-0.3420(0) + 0(-0.1736) + 0.9397(0.9848) = 0.9254$
+
+   **Result:**
+   $$R_{drone} = \begin{bmatrix} 0.9397 & 0.0594 & 0.3368 \\ 0 & 0.9848 & -0.1736 \\ -0.3420 & 0.1631 & 0.9254 \end{bmatrix}$$ ✅
+
+6. **What does this matrix tell us?**
+
+   Each **column** of the matrix is one axis of the drone, written in world coordinates: column 1 is "forward" (X), column 2 is "up" (Y) and column 3 is "right" (Z).
+
+   The drone's "up" direction (column 2) is $(0.0594, 0.9848, 0.1631)$: mostly still pointing up ($Y = 0.9848$), but tilted slightly forward and to the side.
+
+
+</Steps>
+
+</details>
+
+### Step 2: Desired Camera Orientation Matrix
+
+<details>
+<summary>**Click to reveal desired orientation calculations**</summary>
+
+<Steps>
+
+1. **What do we want the camera to do?**
+
+   The camera should point **straight down** and stay level. In our coordinate system, world "down" is the -Y direction, $(0, -1, 0)$. The optical axis of the camera is its own Z-axis, so we want camera Z-axis = $(0, -1, 0)$.
+
+
+2. **What is the desired orientation matrix?**
+
+   When the camera points straight down with no rotation:
+   - Camera X-axis (forward) points along world X-axis: $(1, 0, 0)$
+   - Camera Y-axis (up on camera) points along world Z-axis: $(0, 0, 1)$
+   - Camera Z-axis (optical axis) points down: $(0, -1, 0)$
+
+   **Building the matrix from these column vectors:**
+   $$R_{desired} = [\mathbf{x}_{cam} | \mathbf{y}_{cam} | \mathbf{z}_{cam}] = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$$ ✅
+
+3. **Verification: does the camera point down?**
+
+   Apply the rotation to the camera's Z-axis unit vector $(0, 0, 1)$:
+
+   $$
+   \mathbf{z}_{world} = R_{desired} \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix} \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ -1 \\ 0 \end{bmatrix}
+   $$ 
+
+   **Result:** $(0, -1, 0)$ means the camera points straight down in the -Y direction. ✅
+
+4. **Physical meaning:**
+
+   This matrix is a **$90^\circ$ rotation about the X-axis**, $R_x(90^\circ)$. It takes the camera Z-axis from the world Z direction to straight down, and it leaves the camera X-axis on the world X-axis.
+
+
+</Steps>
+
+</details>
+
+### Step 3: Gimbal Compensation Calculation
+
+<details>
+<summary>**Click to reveal gimbal compensation calculations**</summary>
+
+<Steps>
+
+1. **Understanding the problem:**
+
+   The camera is mounted on the gimbal, and the gimbal is mounted on the drone. So the camera orientation in the world is the drone orientation followed by the gimbal orientation:
+
+   $$R_{camera} = R_{drone} \cdot R_{gimbal}$$
+
+   - $R_{drone}$ is known: how the drone is tilted (Step 1)
+   - $R_{camera} = R_{desired}$ is known: the camera pointing straight down (Step 2)
+   - $R_{gimbal}$ is **what we need to find**
+
+
+2. **Solving for the gimbal orientation:**
+
+   From: $R_{camera} = R_{drone} \cdot R_{gimbal}$
+
+   We can solve for $R_{gimbal}$ by multiplying both sides by $R_{drone}^{-1}$ (the inverse):
+
+   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{camera}$$
+
+   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$$
+
+   **Key fact:** for rotation matrices, the inverse equals the transpose.
+   $$R_{drone}^{-1} = R_{drone}^T$$
+
+3. **Calculate the drone's inverse (transpose):**
+
+   **Transpose of $R_{drone}$ from Step 1 (swap rows and columns):**
+   $$R_{drone}^{-1} = R_{drone}^T = \begin{bmatrix} 0.9397 & 0 & -0.3420 \\ 0.0594 & 0.9848 & 0.1631 \\ 0.3368 & -0.1736 & 0.9254 \end{bmatrix}$$ ✅
+
+4. **Calculate gimbal compensation matrix:**
+
+   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$$
+
+   $$= \begin{bmatrix} 0.9397 & 0 & -0.3420 \\ 0.0594 & 0.9848 & 0.1631 \\ 0.3368 & -0.1736 & 0.9254 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$$
+
+   **Matrix multiplication (showing all 9 elements):**
+
+   **Row 1:**
+   - $(1,1)$: $0.9397(1) + 0(0) + (-0.3420)(0) = 0.9397$
+   - $(1,2)$: $0.9397(0) + 0(0) + (-0.3420)(1) = -0.3420$
+   - $(1,3)$: $0.9397(0) + 0(-1) + (-0.3420)(0) = 0$
+
+   **Row 2:**
+   - $(2,1)$: $0.0594(1) + 0.9848(0) + 0.1631(0) = 0.0594$
+   - $(2,2)$: $0.0594(0) + 0.9848(0) + 0.1631(1) = 0.1631$
+   - $(2,3)$: $0.0594(0) + 0.9848(-1) + 0.1631(0) = -0.9848$
+
+   **Row 3:**
+
+   - $(3,1)$: $0.3368(1) + (-0.1736)(0) + 0.9254(0) = 0.3368$
+   - $(3,2)$: $0.3368(0) + (-0.1736)(0) + 0.9254(1) = 0.9254$
+   - $(3,3)$: $0.3368(0) + (-0.1736)(-1) + 0.9254(0) = 0.1736$
+
+   **Result:**
+   $$R_{gimbal} = \begin{bmatrix} 0.9397 & -0.3420 & 0 \\ 0.0594 & 0.1631 & -0.9848 \\ 0.3368 & 0.9254 & 0.1736 \end{bmatrix}$$ ✅
+
+5. **What does this mean?**
+
+   This matrix tells the gimbal: "To cancel out the drone's tilt and point the camera straight down, you need to rotate in the opposite direction of the drone's tilt."
+
+</Steps>
+
+</details>
+
+### Step 4: Extract Gimbal Euler Angles (Roll and Pitch)
+
+<details>
+<summary>**Click to reveal Euler angle extraction**</summary>
+
+<Steps>
+
+1. **Why extract Euler angles?**
+
+   - The gimbal motors need simple angle commands: "rotate roll by X°, pitch by Y°"
+   - We have a $3 \times 3$ matrix, but need to extract the roll and pitch angles from it
+   - This is the reverse of what we did in Step 1
+
+2. **Euler angle extraction formulas:**
+
+   Given rotation matrix $R = \begin{bmatrix} r_{11} & r_{12} & r_{13} \\ r_{21} & r_{22} & r_{23} \\ r_{31} & r_{32} & r_{33} \end{bmatrix}$:
+
+   - **Pitch ($\theta$):** $\theta = \arcsin(-r_{31})$
+   - **Roll ($\phi$):** $\phi = \arctan2(r_{32}, r_{33})$
+
+   From the gimbal matrix of Step 3, $r_{31} = 0.3368$.
+
+3. **Calculate pitch:**
+
+   $$\theta_{pitch} = \arcsin(-r_{31}) = \arcsin(-0.3368)$$
+
+   $$= -19.68^\circ \approx -20^\circ$$ ✅
+
+   **Physical meaning:** Gimbal needs to pitch down by $20^\circ$ to compensate for drone pitching up by $20^\circ$!
+
+4. **Why Euler angle extraction is tricky here:**
+
+   The matrix is the complete compensation. The roll and pitch commands that produce it depend on the rotation sequence of the gimbal hardware, so one formula does not serve every gimbal. As a rough check, the gimbal should turn against the drone:
+   - Drone rolled $10^\circ$ right, so the gimbal should roll about $10^\circ$ left
+   - Drone pitched $20^\circ$ up, so the gimbal should pitch about $20^\circ$ down
+
+5. **Better approach: Direct verification**
+
+   Instead of extracting more angles, verify directly that the camera points down after compensation (Step 5).
+
+
+</Steps>
+
+</details>
+
+### Step 5: Verification: Does the Camera Point Straight Down?
+
+<details>
+<summary>**Click to reveal verification calculations**</summary>
+
+<Steps>
+
+1. **The test: Does the final camera point straight down?**
+
+   We need to verify: $R_{camera} = R_{drone} \cdot R_{gimbal} = R_{desired}$. It is enough to find where the camera Z-axis (the optical axis) points. It should be $(0, -1, 0)$.
+
+
+2. **Calculate final camera orientation:**
+
+   $$R_{camera} = R_{drone} \cdot R_{gimbal}$$
+
+   $$= \begin{bmatrix} 0.9397 & 0.0594 & 0.3368 \\ 0 & 0.9848 & -0.1736 \\ -0.3420 & 0.1631 & 0.9254 \end{bmatrix} \begin{bmatrix} 0.9397 & -0.3420 & 0 \\ 0.0594 & 0.1631 & -0.9848 \\ 0.3368 & 0.9254 & 0.1736 \end{bmatrix}$$
+
+   **We only need to check where the camera Z-axis points (third column of result):**
+
+   Camera Z-axis = $R_{camera} \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$ = (third column of $R_{camera}$)
+
+   **Element $(1,3)$:** $0.9397(0) + 0.0594(-0.9848) + 0.3368(0.1736)$
+   $$= 0 - 0.0585 + 0.0585 = 0.0000 \approx 0$$ ✅
+
+   **Element $(2,3)$:** $0(0) + 0.9848(-0.9848) + (-0.1736)(0.1736)$
+   $$= 0 - 0.9698 - 0.0301 = -1.0000 \approx -1$$ ✅
+
+   **Element $(3,3)$:** $-0.3420(0) + 0.1631(-0.9848) + 0.9254(0.1736)$
+   $$= 0 - 0.1607 + 0.1607 = 0.0000 \approx 0$$ ✅
+
+   **Result:** Camera Z-axis points to $(0, -1, 0)$ = straight down. ✅
+
+3. **Result:**
+
+   The drone is tilted (roll = $10^\circ$, pitch = $20^\circ$), the gimbal makes the opposite turn, and the camera points straight down at the ground.
+
+
+</Steps>
+
+</details>
+
+:::note[Engineering Insight]
+**The motor angles depend on the hardware.** The matrix $R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$ is the complete answer. The roll and pitch commands that produce it depend on the order of the motor axes in the gimbal.
+
+**In practice:** a drone gimbal repeats this calculation 200 to 400 times each second on a microcontroller. The work is one transpose and one matrix product (27 multiplications), and it takes less than 1 ms on a modern ARM processor.
+:::
+
+
+## Summary
+
+<InArticleAd />
+
+
+**Key takeaways:**
+- Euler angles are three turns in a stated order about stated axes. Give the convention before you give the numbers.
+- ZYX Euler angles build $R = R_z(\gamma) R_y(\beta) R_x(\alpha)$, with each turn about an axis of the moving frame.
+- To read them from a matrix: $\beta = \arcsin(-r_{31})$, $\alpha = \arctan2(r_{32}, r_{33})$, $\gamma = \arctan2(r_{21}, r_{11})$.
+- ZYX Euler angles have gimbal lock when the middle angle $\beta = \pm 90^\circ$. Near that pose a small motion changes the angles by a large amount.
+- A compensating turn is the transpose of the disturbance times the wanted orientation: $R_{gimbal} = R_{drone}^T \cdot R_{desired}$.
+
+**Back:** [3D Rotation Matrices and Frames](/education/spatial-mechanics/spatial-rotations-transformations/) derives the matrices used here.
+
+**Coming next:** [Rotation About Any Axis](/education/spatial-mechanics/rotation-about-any-axis/) replaces the three turns by one turn about one tilted axis, which has no gimbal lock.
+
+
+<InArticleAd />
+<SpatialMechanicsComments />
+<TawkWidget />
+<Copyright />

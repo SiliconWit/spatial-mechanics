@@ -1,0 +1,598 @@
+---
+title: "Lesson 3.3: Rotation About Any Axis"
+description: "Build the rotation matrix for a turn about any axis through the origin, by decomposition or by the Rodrigues formula, and find the one axis and angle that turn one direction onto another."
+contributors: "sam-macharia,andrew-kibor,jack-kojiro"
+pubDate: 2025-11-21
+tags: ["spatial-mechanics", "rodrigues-formula", "axis-angle", "arbitrary-axis-rotation", "rotation-matrices", "satellite-attitude"]
+excerpt: "Rotation about an arbitrary axis through the origin by the decomposition method and by the Rodrigues formula, with the choice between them, worked on a satellite that turns its solar panel to face the sun."
+heroImage: "https://cdn.siliconwit.com/education/spatial-mechanics/spatial-rotations-transformations-lesson.png"
+---
+
+import SpatialMechanicsComments from '../../../../components/spatial-mechanics/SpatialMechanicsComments.astro';
+import TawkWidget from '../../../../components/TawkWidget.astro';
+import UniversalContentContributors from '../../../../components/UniversalContentContributors.astro';
+import InArticleAd from '../../../../components/InArticleAd.astro';
+import Copyright from '../../../../components/Copyright.astro';
+import BionicText from '../../../../components/BionicText.astro';
+import TailwindWrapper from '../../../../components/TailwindWrapper.jsx';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/starlight/components';
+
+<UniversalContentContributors 
+  contributors={frontmatter.contributors}
+/>
+
+
+A satellite whose solar panel faces 37 degrees away from the sun loses one fifth of its power. To correct it, the controller could command three turns about three axes, and risk the pose at which three angles fail. Or it could make one turn about one tilted axis, which is the shortest way. This lesson builds the matrix for that single turn in two ways: by laying the axis on Z and bringing it back, and by the compact Rodrigues formula. You then find the axis and the angle that bring a solar panel to face the sun. #RodriguesFormula #AxisAngle #3DRotations
+
+## Learning Objectives
+
+By the end of this lesson, you will be able to:
+
+1. **Construct** the rotation matrix for a turn about any axis through the origin by the decomposition method
+2. **Apply** the Rodrigues formula, with the skew-symmetric matrix of the axis
+3. **Find** the axis and the angle of the one turn that takes a direction onto another
+4. **Choose** between the two methods for hand calculation and for a program
+
+## Fundamental Theory: One Turn About One Axis
+
+<InArticleAd />
+
+
+Any change of orientation, however it was made, can be reached by one turn about one line. This is Euler's rotation theorem. The line is seldom the X, Y or Z axis. A matrix for a turn about a tilted line gives the shortest motion between two orientations, and it has no gimbal lock.
+
+**What this lesson takes from the earlier ones.** $R_x$, $R_y$ and $R_z$ are the matrices for turns about the three coordinate axes. In a product of them, the matrix on the right is applied first when the turns are about fixed axes. Both are derived in [3D Rotation Matrices and Frames](/education/spatial-mechanics/spatial-rotations-transformations/). The pose at which three angles fail is shown in [Euler Angles in Practice](/education/spatial-mechanics/euler-angles-in-practice/).
+
+
+### Rotation About an Arbitrary Axis Through the Origin
+
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+	![An axis V through the origin of the frame OXYZ, with its components and the angles alpha and beta that lay it on the Z axis](https://cdn.siliconwit.com/education/spatial-mechanics/arbitrary-axes.svg)
+  </TailwindWrapper>
+</div>
+
+Two methods give the same matrix. The decomposition method reuses the three basic matrices, so you can see where every term comes from. The Rodrigues formula is shorter, and it is the one to program.
+
+**Problem Setup:** Given a fixed frame OXYZ and an arbitrary rotation axis **$\mathbf{V} = (x,y,z)$** with components **$V_x, V_y, V_z$**, we need to construct the rotation matrix **$R(V,\theta)$** for rotation angle **$\theta$**.
+
+Both methods need the axis as a unit vector, a vector of length 1. So divide $\mathbf{V}$ by its length first.
+
+## Method 1: Decomposition Approach (General Arbitrary Axis Formula)
+
+<InArticleAd />
+
+
+We have no matrix for a turn about a tilted axis, but we have one for a turn about Z. So lay the axis on Z with two turns, make the wanted turn about Z, and then take the two turns back. A machinist does the same to drill a slanted hole on a machine that only drills straight down: tilt the part, drill, and tilt it back.
+
+
+<Card title="Arbitrary Axis Rotation Strategy" icon="document">
+**Five-step decomposition process:**
+
+1. Rotation by angle **$\alpha$** about X-axis
+2. Rotation by angle **$-\beta$** about Y-axis
+3. Rotation by angle **$\theta$** about Z-axis
+4. Rotation by angle **$\beta$** about Y-axis
+5. Rotation by angle **$-\alpha$** about X-axis
+
+**Matrix composition:** **$R(V,\theta) = R(x,-\alpha)\, R(y,\beta)\, R(z,\theta)\, R(y,-\beta)\, R(x,\alpha)$**
+</Card>
+
+Steps 1 and 2 lay the axis $\mathbf{V}$ on the Z-axis. Step 3 is the wanted turn. Steps 4 and 5 undo steps 2 and 1. In the product, the first step is written on the right.
+
+**The complete rotation matrix:**
+
+$$
+R(V,\theta) = \begin{bmatrix}
+1 & 0 & 0 \\
+0 & \cos\alpha & \sin\alpha \\
+0 & -\sin\alpha & \cos\alpha
+\end{bmatrix}\begin{bmatrix}
+\cos\beta & 0 & \sin\beta \\
+0 & 1 & 0 \\
+-\sin\beta & 0 & \cos\beta
+\end{bmatrix}\begin{bmatrix}
+\cos\theta & -\sin\theta & 0 \\
+\sin\theta & \cos\theta & 0 \\
+0 & 0 & 1
+\end{bmatrix}\begin{bmatrix}
+\cos\beta & 0 & -\sin\beta \\
+0 & 1 & 0 \\
+\sin\beta & 0 & \cos\beta
+\end{bmatrix}\begin{bmatrix}
+1 & 0 & 0 \\
+0 & \cos\alpha & -\sin\alpha \\
+0 & \sin\alpha & \cos\alpha
+\end{bmatrix}
+$$
+
+
+The angles $\alpha$ and $\beta$ are not given. They follow from the components of the axis.
+
+**Geometric relationships:** For unit vector $\|\mathbf{V}\| = 1$:
+
+$$
+\begin{aligned}
+\sin\alpha &= \frac{V_y}{\sqrt{V_y^2+V_z^2}}, \quad \cos\alpha = \frac{V_z}{\sqrt{V_y^2+V_z^2}} \\
+\sin\beta &= V_x, \quad \cos\beta = \sqrt{V_y^2+V_z^2}
+\end{aligned}
+$$
+
+
+Multiply the five matrices, replace $\alpha$ and $\beta$ by the components of the axis, and one matrix remains. It contains only the axis and the angle $\theta$.
+
+
+<Card title="Simplified Arbitrary Axis Formula" icon="star">
+**Final rotation matrix in compact form:**
+
+$$
+R(V,\theta) = \begin{bmatrix}
+V_x^2 T + C & V_x V_y T - V_z S & V_x V_z T + V_y S \\
+V_x V_y T + V_z S & V_y^2 T + C & V_y V_z T - V_x S \\
+V_x V_z T - V_y S & V_y V_z T + V_x S & V_z^2 T + C
+\end{bmatrix}
+$$
+
+**Where:** **$C = \cos\theta$**, **$S = \sin\theta$**, **$T = (1 - \cos\theta)$**
+
+**Unit vector components:**
+$$V_x = \frac{x}{\sqrt{x^2+y^2+z^2}}, \quad V_y = \frac{y}{\sqrt{x^2+y^2+z^2}}, \quad V_z = \frac{z}{\sqrt{x^2+y^2+z^2}}$$
+</Card>
+
+**Example:** $90^\circ$ rotation about $\mathbf{V} = (2, 2, 2)$
+
+<details>
+<summary>**Click to reveal decomposition method calculations**</summary>
+
+<Steps>
+
+1. **Calculate unit vector components:**
+
+   $$V_x = V_y = V_z = \frac{2}{2\sqrt{3}} = \frac{1}{\sqrt{3}} = 0.5774$$
+
+2. **Calculate trigonometric values:**
+
+   $$C = \cos(90^\circ) = 0, \quad S = \sin(90^\circ) = 1, \quad T = 1 - 0 = 1$$
+
+3. **Compute matrix elements using compact formula:**
+
+   $$
+   \begin{aligned}
+   r_{11} &= V_x^2 T + C = (0.5774)^2(1) + 0 = 0.3333 = \frac{1}{3} \\
+   r_{12} &= V_x V_y T - V_z S = (0.5774)(0.5774)(1) - (0.5774)(1) = -0.2440 \\
+   r_{13} &= V_x V_z T + V_y S = (0.5774)(0.5774)(1) + (0.5774)(1) = 0.9107
+   \end{aligned}
+   $$
+
+4. **Final rotation matrix:**
+
+   $$
+   R(V,90^\circ) = \begin{bmatrix}
+   0.333 & -0.244 & 0.911 \\
+   0.911 & 0.333 & -0.244 \\
+   -0.244 & 0.911 & 0.333
+   \end{bmatrix}
+   $$
+
+</Steps>
+
+</details>
+
+## Method 2: Rodrigues' Rotation Formula
+
+<InArticleAd />
+
+
+Five matrix products are slow to write and easy to get wrong. The Rodrigues formula reaches the same matrix with three terms. Each term has a meaning for a vector $\mathbf{v}$ that is turned:
+
+- $I\mathbf{v}$ is the vector as it was.
+- $W\mathbf{v}$ is the cross product $\hat{V} \times \mathbf{v}$. It is at right angles to the axis and to $\mathbf{v}$, so it pushes the tip of $\mathbf{v}$ sideways around the axis.
+- $W^2\mathbf{v}$ points from the tip of $\mathbf{v}$ straight toward the axis. It pulls the tip back onto its circle.
+
+The part of $\mathbf{v}$ that lies along the axis is not changed by either term. Only the part at right angles to the axis turns.
+
+
+<Card title="Rodrigues' Rotation Formula" icon="star">
+**The formula:**
+
+$$R(V,\theta) = e^{W\theta} = I + \sin(\theta) W + (1-\cos(\theta)) W^2$$
+
+**Where:**
+- **$I$** = $3 \times 3$ identity matrix
+- **$W$** = skew-symmetric matrix of the unit vector $\hat{V}$. Skew-symmetric means that its transpose is its negative
+- **$e^{W\theta}$** = the matrix exponential, the name that advanced texts give to this sum
+- **$\theta$** = rotation angle, positive counterclockwise seen from the tip of $\hat{V}$
+
+**Skew-symmetric matrix construction:**
+$$
+W = \begin{bmatrix}
+0 & -V_z & V_y \\
+V_z & 0 & -V_x \\
+-V_y & V_x & 0
+\end{bmatrix}
+$$
+
+**Key property:** $W^2 = \hat{V}\hat{V}^T - I$ (outer product minus identity)
+
+**Note:** the Rodrigues formula only works for rotations about axes passing through the origin.
+</Card>
+
+**Example:** Same $90^\circ$ rotation about $\mathbf{V} = (2, 2, 2)$ using Rodrigues
+
+<details>
+<summary>**Click to reveal Rodrigues method calculations**</summary>
+
+<Steps>
+
+1. **Unit vector:** $\hat{V} = [0.5774, 0.5774, 0.5774]^T$
+
+2. **Skew-symmetric matrix $W$:**
+
+   $$
+   W = \begin{bmatrix}
+   0 & -0.5774 & 0.5774 \\
+   0.5774 & 0 & -0.5774 \\
+   -0.5774 & 0.5774 & 0
+   \end{bmatrix}
+   $$
+
+3. **Compute $W^2$:**
+
+   $$
+   W^2 = W \cdot W = \begin{bmatrix}
+   -0.667 & 0.333 & 0.333 \\
+   0.333 & -0.667 & 0.333 \\
+   0.333 & 0.333 & -0.667
+   \end{bmatrix}
+   $$
+
+4. **Apply Rodrigues formula:**
+
+   $$R = I + \sin(90^\circ) W + (1-\cos(90^\circ)) W^2$$
+
+   $$R = I + 1 \cdot W + 1 \cdot W^2$$
+
+   $$
+   R = \begin{bmatrix}1&0&0\\0&1&0\\0&0&1\end{bmatrix} + \begin{bmatrix}0&-0.577&0.577\\0.577&0&-0.577\\-0.577&0.577&0\end{bmatrix} + \begin{bmatrix}-0.667&0.333&0.333\\0.333&-0.667&0.333\\0.333&0.333&-0.667\end{bmatrix}
+   $$
+
+   $$
+   R = \begin{bmatrix}
+   0.333 & -0.244 & 0.911 \\
+   0.911 & 0.333 & -0.244 \\
+   -0.244 & 0.911 & 0.333
+   \end{bmatrix}
+   $$  
+   ✅ (same result)
+
+</Steps>
+
+</details>
+
+### Comparison and Method Selection
+
+| Criterion | Decomposition | Rodrigues |
+|-----------|---------------|-----------|
+| **Computational cost** | High (5 matrix mults) | Low (2 matrix ops) |
+| **Code complexity** | Medium | Low |
+| **Geometric intuition** | Clear | Less clear |
+| **Numerical stability** | Good | Excellent |
+| **Best use case** | Education, analysis | Implementation |
+| **Connection to** | Euler angles | Quaternions |
+
+**General recommendation:** use Rodrigues' formula in a program (robot control, graphics, simulation). Use the decomposition approach for hand calculation and for derivations, where you need to see each turn.
+
+## Application 5: Satellite Attitude Control for Solar Tracking (Space Systems)
+
+<InArticleAd />
+
+
+A satellite must turn its solar panel to face the sun. It turns itself with reaction wheels: wheels that spin inside the body. When a wheel speeds up, the body turns the opposite way.
+
+:::note[System Problem Statement]
+- **Configuration:** Spacecraft with 3-axis attitude control using reaction wheels
+- **Objective:** Rotate solar panel normal from current orientation to point at sun
+- **Task:** Calculate required spacecraft rotation using arbitrary axis rotation (Rodrigues formula)
+<div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+  <TailwindWrapper>
+	![A satellite in orbit around the Earth with its solar panel turned toward the sun](https://cdn.siliconwit.com/education/spatial-mechanics/satellite-attitude-control-for-solar-tracking.png)
+  </TailwindWrapper>
+</div>
+**What we need to calculate:**
+1. **Sun vector** in spacecraft body frame
+2. **Rotation axis** (perpendicular to current and desired panel orientations)
+3. **Rotation angle** (how much to rotate)
+4. **Rotation matrix** using Rodrigues formula
+5. **Verification** that panel normal aligns with sun vector
+
+**Key Question:** How do we use arbitrary axis rotation to reorient the spacecraft solar panels toward the sun?
+:::
+
+<Card title="Equivalent System Model" icon="document">
+**Given:**
+- **Spacecraft body frame:** X = velocity direction, Y = radial (toward Earth), Z = orbit normal
+- **Solar panel normal (current):** Along +Z body axis = $[0, 0, 1]$
+- **Sun direction (in body frame):** $[0.6, 0, 0.8]$ (normalized)
+- **Solar panel area:** $2.5\ \text{m}^2$, efficiency 30%
+- **Task:** Find rotation matrix $R$ that aligns panel normal with sun direction
+
+
+**Why the Rodrigues formula:** the method does not need to know in advance about which axis the turn is. It finds the axis from the two directions, and it works in the same way for every pair of directions.
+</Card>
+
+### Step 1: Identify Current and Desired Panel Orientations
+
+<details>
+<summary>**Click to reveal vector setup**</summary>
+
+<Steps>
+
+1. **Current solar panel normal (before rotation):**
+
+   The solar panel is mounted on the spacecraft with its normal vector pointing along the +Z body axis.
+
+   $$\mathbf{n}_{current} = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$$
+
+   **Physical interpretation:** Panel faces "up" relative to orbit plane.
+
+2. **Sun direction in body frame:**
+
+   At this moment in the orbit, sensors measure the sun direction in the spacecraft body frame:
+
+   $$\mathbf{s}_{sun} = \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
+
+   **Verify this is a unit vector:**
+   $$|\mathbf{s}_{sun}| = \sqrt{0.6^2 + 0^2 + 0.8^2} = \sqrt{0.36 + 0 + 0.64} = \sqrt{1.0} = 1.0$$ ✅
+
+   **Physical interpretation:** Sun is in the XZ-plane (no Y-component), pointing mostly forward (+X) and somewhat "up" (+Z).
+
+3. **Desired panel normal (after rotation):**
+
+   To maximize solar power, we want the panel normal to point directly at the sun:
+
+   $$\mathbf{n}_{desired} = \mathbf{s}_{sun} = \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
+
+4. **Visualization of the rotation problem:**
+
+   | Vector | Direction | Coordinates |
+   |--------|-----------|-------------|
+   | Current normal | Along +Z axis | $[0, 0, 1]$ |
+   | Sun direction | In XZ-plane | $[0.6, 0, 0.8]$ |
+   | Need to rotate | From current to sun | ? |
+
+   **Key observation:** Both vectors lie in the XZ-plane (Y-component is zero for both), so the rotation axis must be perpendicular to the XZ-plane (i.e., along Y-axis or close to it).
+
+</Steps>
+
+</details>
+
+### Step 2: Calculate Rotation Axis and Angle
+
+<details>
+<summary>**Click to reveal rotation axis and angle calculations**</summary>
+
+<Steps>
+
+1. **Find the rotation axis using cross product:**
+
+   The rotation axis must be perpendicular to both the current panel normal and the desired (sun) direction. We use the cross product:
+
+   $$\mathbf{v} = \mathbf{n}_{current} \times \mathbf{n}_{desired}$$
+
+   $$= \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} \times \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
+
+   **Cross product formula reminder:**
+   $$\mathbf{a} \times \mathbf{b} = \begin{bmatrix} a_y b_z - a_z b_y \\ a_z b_x - a_x b_z \\ a_x b_y - a_y b_x \end{bmatrix}$$
+
+   **Apply the formula:**
+   - X-component: $(0)(0.8) - (1)(0) = 0$
+   - Y-component: $(1)(0.6) - (0)(0.8) = 0.6$
+   - Z-component: $(0)(0) - (0)(0.6) = 0$
+
+   $$\mathbf{v} = \begin{bmatrix} 0 \\ 0.6 \\ 0 \end{bmatrix}$$
+
+   **Physical interpretation:** Rotation axis points along +Y (toward Earth). This makes sense since both the current normal and sun direction are in the XZ-plane.
+
+2. **Normalize to get unit rotation axis:**
+
+   $$|\mathbf{v}| = \sqrt{0^2 + 0.6^2 + 0^2} = 0.6$$
+
+   $$\hat{\mathbf{v}} = \frac{\mathbf{v}}{|\mathbf{v}|} = \frac{1}{0.6} \begin{bmatrix} 0 \\ 0.6 \\ 0 \end{bmatrix} = \begin{bmatrix} 0 \\ 1 \\ 0 \end{bmatrix}$$
+
+   **Result:** Unit rotation axis is exactly the +Y body axis.
+
+3. **Calculate rotation angle using dot product:**
+
+   $$\cos\phi = \mathbf{n}_{current} \cdot \mathbf{n}_{desired}$$
+
+   $$= (0)(0.6) + (0)(0) + (1)(0.8) = 0.8$$
+
+   $$\phi = \arccos(0.8) = 36.87^\circ$$
+
+4. **Verify using cross product magnitude:**
+
+   For unit vectors: $|\mathbf{a} \times \mathbf{b}| = |\mathbf{a}| |\mathbf{b}| \sin\phi$
+
+   $$|\mathbf{v}| = (1)(1) \sin\phi = \sin\phi$$
+
+   $$\sin\phi = 0.6$$
+
+   $$\phi = \arcsin(0.6) = 36.87^\circ$$ ✅
+
+   **Check trigonometric identity:** $\sin^2\phi + \cos^2\phi = 0.6^2 + 0.8^2 = 0.36 + 0.64 = 1.0$ ✅
+
+5. **Summary of rotation parameters:**
+
+   | Parameter | Value | Physical Meaning |
+   |-----------|-------|------------------|
+   | Rotation axis | $[0, 1, 0]$ | Along +Y (toward Earth) |
+   | Rotation angle | $36.87^\circ$ | Tilt panel forward toward sun |
+   | Rotation direction | Right-hand rule | Thumb along +Y, fingers curl from +Z toward +X |
+
+</Steps>
+
+</details>
+
+### Step 3: Build Rotation Matrix Using Rodrigues Formula
+
+<details>
+<summary>**Click to reveal Rodrigues rotation matrix construction**</summary>
+
+<Steps>
+
+1. **Rodrigues rotation formula:**
+
+   For a rotation by angle $\phi$ about unit axis $\hat{\mathbf{v}}$:
+
+   $$R(\hat{\mathbf{v}}, \phi) = I + (\sin\phi) W + (1 - \cos\phi) W^2$$
+
+2. **Construct skew-symmetric matrix $W$:**
+
+   For rotation axis $\hat{\mathbf{v}} = [0, 1, 0]^T$:
+
+   $$W = \begin{bmatrix} 0 & -v_z & v_y \\ v_z & 0 & -v_x \\ -v_y & v_x & 0 \end{bmatrix} = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix}$$
+
+   **Physical meaning:** The skew-symmetric matrix $W$ represents the cross product operation with $\hat{\mathbf{v}}$.
+
+3. **Calculate $W^2$:**
+
+   $$W^2 = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix} \cdot \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix}$$
+
+   **Element-by-element multiplication:**
+   - Row 1, Col 1: $(0)(0) + (0)(0) + (1)(-1) = -1$
+   - Row 1, Col 2: $(0)(0) + (0)(0) + (1)(0) = 0$
+   - Row 1, Col 3: $(0)(1) + (0)(0) + (1)(0) = 0$
+   - Row 2, Col 1: $(0)(0) + (0)(0) + (0)(-1) = 0$
+   - Row 2, Col 2: $(0)(0) + (0)(0) + (0)(0) = 0$
+   - Row 2, Col 3: $(0)(1) + (0)(0) + (0)(0) = 0$
+   - Row 3, Col 1: $(-1)(0) + (0)(0) + (0)(-1) = 0$
+   - Row 3, Col 2: $(-1)(0) + (0)(0) + (0)(0) = 0$
+   - Row 3, Col 3: $(-1)(1) + (0)(0) + (0)(0) = -1$
+
+   $$W^2 = \begin{bmatrix} -1 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$
+
+4. **Apply Rodrigues formula with $\phi = 36.87^\circ$:**
+
+   $$\sin(36.87^\circ) = 0.6, \quad \cos(36.87^\circ) = 0.8$$
+   $$1 - \cos(36.87^\circ) = 1 - 0.8 = 0.2$$
+
+   $$R = I + 0.6 \cdot W + 0.2 \cdot W^2$$
+
+   $$= \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} + 0.6 \begin{bmatrix} 0 & 0 & 1 \\ 0 & 0 & 0 \\ -1 & 0 & 0 \end{bmatrix} + 0.2 \begin{bmatrix} -1 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$
+
+   $$= \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} + \begin{bmatrix} 0 & 0 & 0.6 \\ 0 & 0 & 0 \\ -0.6 & 0 & 0 \end{bmatrix} + \begin{bmatrix} -0.2 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & -0.2 \end{bmatrix}$$
+
+   **Add element-by-element:**
+   $$R = \begin{bmatrix} 1 + 0 - 0.2 & 0 + 0 + 0 & 0 + 0.6 + 0 \\ 0 + 0 + 0 & 1 + 0 + 0 & 0 + 0 + 0 \\ 0 - 0.6 + 0 & 0 + 0 + 0 & 1 + 0 - 0.2 \end{bmatrix}$$
+
+   $$R = \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix}$$ ✅
+
+5. **Physical interpretation of the rotation matrix:**
+
+   This is a rotation about the Y-axis by $36.87^\circ$. Notice:
+   - Middle row/column unchanged: $[0, 1, 0]$ (Y-axis is rotation axis)
+   - X and Z components mix according to rotation angle
+   - This is exactly $R_y(36.87^\circ)$ from standard rotation matrix formulas
+
+   **Comparison to standard Y-axis rotation:**
+   $$R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix} = \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix}$$ ✅
+
+   **Key insight:** For this problem, the Rodrigues formula gives the same result as a simple Y-axis rotation. The same formula works for any axis, not only X, Y or Z.
+
+</Steps>
+
+</details>
+
+### Step 4: Verify the Rotation Works
+
+<details>
+<summary>**Click to reveal verification**</summary>
+
+<Steps>
+
+1. **Apply rotation to current panel normal:**
+
+   $$\mathbf{n}_{final} = R \cdot \mathbf{n}_{current}$$
+
+   $$= \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix} \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$$
+
+   **Matrix-vector multiplication:**
+   - X-component: $(0.8)(0) + (0)(0) + (0.6)(1) = 0.6$
+   - Y-component: $(0)(0) + (1)(0) + (0)(1) = 0$
+   - Z-component: $(-0.6)(0) + (0)(0) + (0.8)(1) = 0.8$
+
+   $$\mathbf{n}_{final} = \begin{bmatrix} 0.6 \\ 0 \\ 0.8 \end{bmatrix}$$
+
+2. **Compare to desired (sun direction):**
+
+   **Desired:** $\mathbf{n}_{desired} = [0.6, 0, 0.8]^T$
+
+   **Actual:** $\mathbf{n}_{final} = [0.6, 0, 0.8]^T$
+
+   **They match.** ✅
+
+3. **Calculate solar power output:**
+
+   Solar panels generate maximum power when perpendicular to sunlight. Power follows cosine law:
+
+   $$P = P_{max} \cdot (\mathbf{n}_{final} \cdot \mathbf{s}_{sun})$$
+
+   **Dot product (alignment factor):**
+   $$\mathbf{n}_{final} \cdot \mathbf{s}_{sun} = (0.6)(0.6) + (0)(0) + (0.8)(0.8) = 0.36 + 0 + 0.64 = 1.0$$
+
+   **Maximum possible power:**
+   $$P_{max} = \text{Area} \times \text{Solar constant} \times \text{Efficiency}$$
+   $$= 2.5 \, \text{m}^2 \times 1367 \, \text{W/m}^2 \times 0.30 = 1025.25 \, \text{W}$$
+
+   **Actual power (perfect alignment):**
+   $$P = 1025.25 \times 1.0 = 1025.25 \, \text{W}$$ ✅
+
+   This is the maximum possible power from these solar panels. Before the turn the alignment factor was $0.8$, which gave only $1025.25 \times 0.8 = 820.2\ \text{W}$.
+
+4. **Summary:**
+
+   | Parameter | Value | Status |
+   |-----------|-------|--------|
+   | Rotation axis | $[0, 1, 0]$ (Y-axis) | ✅ |
+   | Rotation angle | $36.87^\circ$ | ✅ |
+   | Panel alignment | Perfect (error = 0) | ✅ |
+   | Solar power | 1025 W | ✅ Maximum |
+   | Method | Rodrigues formula | ✅ |
+
+</Steps>
+
+</details>
+
+:::note[Engineering Insight]
+**The cross product** of the current and the desired direction gives the rotation axis, and **the dot product** gives the angle. No Euler angles are used, so there is no gimbal lock.
+
+**Practical implementation:** the attitude determination and control system (ADCS) of a satellite usually stores the orientation as a **quaternion**, four numbers that hold the same axis and angle.
+
+**Real-world consideration:** following the sun all the time makes the reaction wheels spin faster and faster. Before they reach their top speed, the satellite must remove the stored angular momentum with magnetic torquers or thrusters. This is called **momentum dumping**.
+:::
+
+:::tip[Instrument it]
+The rotation matrices and quaternions here are exactly what an IMU (inertial measurement unit) reports. A 9-axis IMU (accelerometer, gyroscope, and magnetometer, such as the BNO055 or ICM-20948) fuses its readings into the same orientation you compute by hand, so you can check your transforms against a real board you tilt in your fingers. Wire it to an [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) over I2C, and you can [watch the live orientation on siliconwit.io](https://siliconwit.io) and see the gyro drift that makes the magnetometer correction necessary.
+:::
+
+## Summary and Next Steps
+
+<InArticleAd />
+
+
+**Key takeaways:**
+- Any change of orientation is one turn about one axis. That turn is the shortest motion, and it has no gimbal lock.
+- **Decomposition approach:** lay the axis on Z, turn, and bring the axis back. Five matrices (best for hand work and analysis)
+- **Rodrigues formula:** $R = I + \sin\theta \, W + (1-\cos\theta) W^2$ (best for implementation)
+- The axis must be a unit vector, and it must pass through the origin.
+- To turn a unit vector $\mathbf{a}$ onto a unit vector $\mathbf{b}$: the axis is $\mathbf{a} \times \mathbf{b}$ divided by its length, and the angle is $\arccos(\mathbf{a} \cdot \mathbf{b})$.
+
+**Back:** [Euler Angles in Practice](/education/spatial-mechanics/euler-angles-in-practice/) describes an orientation with three angles and shows where they fail.
+
+**Coming next:** [Elementary Matrix Methods and Link Modeling](/education/spatial-mechanics/matrix-methods-link-modeling/) uses these matrices to model the links of a mechanism with Denavit-Hartenberg (DH) parameters, on a Stewart platform.
+
+
+<InArticleAd />
+<SpatialMechanicsComments />
+<TawkWidget />
+<Copyright />
