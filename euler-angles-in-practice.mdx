@@ -304,9 +304,7 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
 
    **Building the tool frame step-by-step:**
 
-   **Step 2a: Z-axis (where torch points):**
-   - Torch must be perpendicular to pipe surface
-   - At top of pipe, this means pointing upward (in +Y direction): $\mathbf{z}_{tool} = (0, 1, 0)$ ✅
+   **Step 2a: Z-axis (where torch points):** along the normal, upward (+Y): $\mathbf{z}_{tool} = (0, 1, 0)$ ✅
 
    **Step 2b: X-axis (welding direction, tangent to circle):**
    - The torch moves around the pipe circumference in the YZ plane
@@ -337,7 +335,7 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
    \end{bmatrix}
    $$
 
-   **Physical meaning:** At the top of the pipe, the torch points upward (+Y), moves around the circumference toward +Z, with Y-axis pointing along the pipe (+X). ✅
+   At the top the torch points up (+Y), moves toward +Z, and its Y-axis lies along the pipe (+X). ✅
 
 3. **Tool orientation at $\theta = 90^\circ$ (side toward you):**
 
@@ -365,11 +363,9 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
    \end{bmatrix}
    $$
 
-   **Physical meaning:** At $\theta = 90^\circ$, the torch points toward you (+Z), moves downward around the circumference (-Y), with Y-axis pointing along the pipe (+X). ✅
+   At $\theta = 90^\circ$ the torch points toward you (+Z), moves down (-Y), and its Y-axis lies along the pipe (+X). ✅
 
 4. **Complete the other waypoints ($\theta = 180^\circ$ and $270^\circ$):**
-
-   Following the same process for the bottom and other side:
 
    **At $\theta = 180^\circ$ (bottom):**
    - Surface normal: $\hat{n}(180^\circ) = (0, -1, 0)$ (points down)
@@ -456,7 +452,7 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
 
    **Result:** (pitch, yaw, roll) = $(-90^\circ, -90^\circ, 0^\circ)$
 
-   **Physical meaning:** This is a singular configuration where multiple angle combinations produce the same orientation. The robot controller must handle this carefully.
+   This pose is singular: many angle combinations give the same orientation, and the controller must handle it.
 
 4. **Extracting Euler angles at $\theta = 90^\circ$ (side toward you):**
 
@@ -510,9 +506,7 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
    | 2 | 180 | Bottom | 90 | 90 | 0 | Avoid (gimbal lock) | Yes |
    | 3 | 270 | Side (-Z) | 180 | 0 | 90 | "Pitch $180^\circ$, Roll $90^\circ$" | No ✅ |
 
-   **The key insight:**
-   - **Gimbal lock occurs at top and bottom** ($\theta = 0^\circ$ and $180^\circ$) where yaw = $\pm 90^\circ$
-   - At the sides ($\theta = 90^\circ$ and $270^\circ$), the configuration is non-singular
+   So the lock is at the top and the bottom of the pipe, where yaw is $\pm 90^\circ$, and the sides are safe.
 
 </Steps>
 
@@ -612,12 +606,7 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 
 2. **Rotation sequence explanation:**
 
-   We apply rotations in this order:
-   1. **First: Roll** about X-axis by $\phi = 10^\circ$
-   2. **Second: Pitch** about Y-axis by $\theta = 20^\circ$
-   3. (Yaw is $0^\circ$ so we skip it)
-
-   **Combined formula:**
+   First roll about the X-axis by $\phi = 10^\circ$, then pitch about the Y-axis by $\theta = 20^\circ$. Yaw is $0^\circ$, so it is skipped:
    $$R_{drone} = R_y(\theta) \cdot R_x(\phi) = R_y(20^\circ) \cdot R_x(10^\circ)$$
 
 3. **Step-by-step: Roll rotation matrix (X-axis, $\phi = 10^\circ$):**
@@ -807,9 +796,7 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 
 1. **Why extract Euler angles?**
 
-   - The gimbal motors need simple angle commands: "rotate roll by X°, pitch by Y°"
-   - We have a $3 \times 3$ matrix, but need to extract the roll and pitch angles from it
-   - This is the reverse of what we did in Step 1
+   The gimbal motors take angle commands (roll by so many degrees, pitch by so many degrees), not a $3 \times 3$ matrix. So the roll and pitch angles must be read back from the matrix, the reverse of Step 1.
 
 2. **Euler angle extraction formulas:**
 
@@ -826,7 +813,7 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 
    $$= -19.68^\circ \approx -20^\circ$$ ✅
 
-   **Physical meaning:** Gimbal needs to pitch down by $20^\circ$ to compensate for drone pitching up by $20^\circ$!
+   The gimbal pitches down by about $20^\circ$ against the $20^\circ$ pitch up of the drone.
 
 4. **Why Euler angle extraction is tricky here:**
 
@@ -874,11 +861,7 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
    **Element $(3,3)$:** $-0.3420(0) + 0.1631(-0.9848) + 0.9254(0.1736)$
    $$= 0 - 0.1607 + 0.1607 = 0.0000 \approx 0$$ ✅
 
-   **Result:** Camera Z-axis points to $(0, -1, 0)$ = straight down. ✅
-
-3. **Result:**
-
-   The drone is tilted (roll = $10^\circ$, pitch = $20^\circ$), the gimbal makes the opposite turn, and the camera points straight down at the ground.
+   **Result:** Camera Z-axis points to $(0, -1, 0)$ = straight down. The drone is tilted (roll = $10^\circ$, pitch = $20^\circ$), the gimbal makes the opposite turn, and the camera points at the ground. ✅
 
 
 </Steps>

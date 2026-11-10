@@ -518,11 +518,11 @@ $$
 
    $$H_{workpiece}^{robot\,new} = \begin{bmatrix} 0 & 1 & 0 & 8 \\ -1 & 0 & 0 & 5 \\ 0 & 0 & 1 & 4 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
 
-   **Interpretation:** With the updated calibration the camera rotation cancels. The workpiece is still at **$(8, 5, 4)$** in robot base coordinates, with the same orientation as in Step 2. This is expected, because neither the workpiece nor the robot moved.
+   **Interpretation:** with the updated calibration the camera rotation cancels. The workpiece is still at **$(8, 5, 4)$** in robot base coordinates, with the orientation of Step 2, as it must be: neither the workpiece nor the robot moved.
 
 6. **Practical implication:**
 
-   Camera rotation changes the observed workpiece coordinates, not the workpiece. If the stored calibration $H_2$ is not updated, the robot misses the part by $3.83$ units. The vision system must be **recalibrated** after any camera movement to maintain accurate robot positioning.
+   If the stored calibration $H_2$ is not updated, the robot misses the part by $3.83$ units. The vision system must be **recalibrated** after any camera movement.
 
 </Steps>
 

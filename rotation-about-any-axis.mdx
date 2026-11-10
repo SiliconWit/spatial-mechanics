@@ -329,11 +329,9 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 
 1. **Current solar panel normal (before rotation):**
 
-   The solar panel is mounted on the spacecraft with its normal vector pointing along the +Z body axis.
+   The panel normal points along the +Z body axis, the orbit normal:
 
    $$\mathbf{n}_{current} = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$$
-
-   **Physical interpretation:** Panel faces "up" relative to orbit plane.
 
 2. **Sun direction in body frame:**
 
@@ -344,7 +342,7 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
    **Verify this is a unit vector:**
    $$|\mathbf{s}_{sun}| = \sqrt{0.6^2 + 0^2 + 0.8^2} = \sqrt{0.36 + 0 + 0.64} = \sqrt{1.0} = 1.0$$ ✅
 
-   **Physical interpretation:** Sun is in the XZ-plane (no Y-component), pointing mostly forward (+X) and somewhat "up" (+Z).
+   The sun lies in the XZ-plane (no Y component), mostly forward (+X) and partly up (+Z).
 
 3. **Desired panel normal (after rotation):**
 
@@ -360,7 +358,7 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
    | Sun direction | In XZ-plane | $[0.6, 0, 0.8]$ |
    | Need to rotate | From current to sun | ? |
 
-   **Key observation:** Both vectors lie in the XZ-plane (Y-component is zero for both), so the rotation axis must be perpendicular to the XZ-plane (i.e., along Y-axis or close to it).
+   Both vectors have a zero Y component, so the axis must be at right angles to the XZ-plane: along Y.
 
 </Steps>
 
@@ -375,7 +373,7 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 
 1. **Find the rotation axis using cross product:**
 
-   The rotation axis must be perpendicular to both the current panel normal and the desired (sun) direction. We use the cross product:
+   The axis is at right angles to both the panel normal and the sun direction, so it is their cross product:
 
    $$\mathbf{v} = \mathbf{n}_{current} \times \mathbf{n}_{desired}$$
 
@@ -391,7 +389,7 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 
    $$\mathbf{v} = \begin{bmatrix} 0 \\ 0.6 \\ 0 \end{bmatrix}$$
 
-   **Physical interpretation:** Rotation axis points along +Y (toward Earth). This makes sense since both the current normal and sun direction are in the XZ-plane.
+   The axis points along +Y (toward Earth), at right angles to the XZ-plane that holds both vectors.
 
 2. **Normalize to get unit rotation axis:**
 
@@ -487,17 +485,12 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 
    $$R = \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix}$$ ✅
 
-5. **Physical interpretation of the rotation matrix:**
+5. **Check against the standard matrix:**
 
-   This is a rotation about the Y-axis by $36.87^\circ$. Notice:
-   - Middle row/column unchanged: $[0, 1, 0]$ (Y-axis is rotation axis)
-   - X and Z components mix according to rotation angle
-   - This is exactly $R_y(36.87^\circ)$ from standard rotation matrix formulas
-
-   **Comparison to standard Y-axis rotation:**
+   The middle row and column are $[0, 1, 0]$, because Y is the axis, and only the X and Z components mix. The result is exactly the standard $R_y(36.87^\circ)$:
    $$R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix} = \begin{bmatrix} 0.8 & 0 & 0.6 \\ 0 & 1 & 0 \\ -0.6 & 0 & 0.8 \end{bmatrix}$$ ✅
 
-   **Key insight:** For this problem, the Rodrigues formula gives the same result as a simple Y-axis rotation. The same formula works for any axis, not only X, Y or Z.
+   Here the axis happens to be Y. The same formula works for any axis, not only X, Y or Z.
 
 </Steps>
 
@@ -525,11 +518,7 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 
 2. **Compare to desired (sun direction):**
 
-   **Desired:** $\mathbf{n}_{desired} = [0.6, 0, 0.8]^T$
-
-   **Actual:** $\mathbf{n}_{final} = [0.6, 0, 0.8]^T$
-
-   **They match.** ✅
+   $\mathbf{n}_{final} = [0.6, 0, 0.8]^T$ is the desired direction $\mathbf{n}_{desired}$. ✅
 
 3. **Calculate solar power output:**
 
