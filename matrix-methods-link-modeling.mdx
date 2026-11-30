@@ -409,6 +409,200 @@ The same method serves any mechanism of several bodies. Multiply elementary matr
 
 Test the joint layout with the Jacobian before any other work. Then calculate the condition number and the six leg lengths over the whole workspace, tilted poses included.
 
+## Engineering problems
+
+<InArticleAd />
+
+
+### Problem 1: One DH matrix by hand
+
+A robot arm's DH table has a row with a turn of $90^\circ$, an offset of 150 mm, a link length of 300 mm and a twist of $-90^\circ$. Before trusting the program, the engineer builds this one matrix by hand and reads where the new frame lies.
+
+**Given:**
+- $\theta = 90^\circ$, $d = 150$ mm, $a = 300$ mm, $\alpha = -90^\circ$
+- Standard DH convention: $T = R_z(\theta)\,T_z(d)\,T_x(a)\,R_x(\alpha)$
+
+**Find:** the matrix, the origin of the new frame, and the direction of its $z$ axis, the axis of the next joint.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Sines and cosines.** $\cos\theta = 0$, $\sin\theta = 1$, $\cos\alpha = 0$, $\sin\alpha = -1$. ✅
+
+2. **Fill in the DH matrix.**
+
+   $$T = \begin{bmatrix} c\theta & -s\theta\,c\alpha & s\theta\,s\alpha & a\,c\theta \\ s\theta & c\theta\,c\alpha & -c\theta\,s\alpha & a\,s\theta \\ 0 & s\alpha & c\alpha & d \\ 0 & 0 & 0 & 1 \end{bmatrix} = \begin{bmatrix} 0 & 0 & -1 & 0 \\ 1 & 0 & 0 & 300 \\ 0 & -1 & 0 & 150 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+3. **Origin of the new frame.** The last column: $(a\cos\theta, a\sin\theta, d) = (0, 300, 150)$ mm. ✅
+
+4. **Axes of the new frame.** The columns of the rotation block: $x_1 = (0, 1, 0)$, $y_1 = (0, 0, -1)$, $z_1 = (-1, 0, 0)$. ✅
+
+5. **Answer and check.** The new frame sits at $(0, 300, 150)$ mm and the next joint turns about $(-1, 0, 0)$, a horizontal axis. Check: the turn of $90^\circ$ swung the 300 mm link from $x$ to $y$, and the twist of $-90^\circ$ about the new $x$ axis tipped $z$ from vertical to horizontal. The three columns are unit vectors at right angles, and $x_1 \times y_1 = (-1, 0, 0) = z_1$. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A two-link arm by DH
+
+A two-link arm moves a laser engraver head over a flat table. Write its DH table, multiply the two matrices, and compare with the complex number method for a planar arm.
+
+```text
+                 * head
+                 │
+                 │  L2 = 200 mm, theta2 = 60° from link 1
+                 │
+                 o elbow
+               ╱
+              ╱  L1 = 300 mm
+             ╱   theta1 = 30°
+      base  o-------------------------------> x0
+```
+
+**Given:**
+- Link 1: $\theta_1 = 30^\circ$, $d_1 = 0$, $a_1 = 300$ mm, $\alpha_1 = 0$
+- Link 2: $\theta_2 = 60^\circ$, $d_2 = 0$, $a_2 = 200$ mm, $\alpha_2 = 0$
+
+**Find:** $T_2^0$, the position of the head and the direction of the last link.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Matrix of link 1.** With $\alpha = 0$ the twist terms drop out:
+
+   $$T_1^0 = \begin{bmatrix} 0.866 & -0.5 & 0 & 259.81 \\ 0.5 & 0.866 & 0 & 150.00 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+2. **Matrix of link 2.**
+
+   $$T_2^1 = \begin{bmatrix} 0.5 & -0.866 & 0 & 100.00 \\ 0.866 & 0.5 & 0 & 173.21 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+3. **Chain them.** $T_2^0 = T_1^0 T_2^1$. The rotation blocks multiply to a turn of $30^\circ + 60^\circ = 90^\circ$, and the position is $R_1^0 (100, 173.21) + (259.81, 150)$:
+
+   $$T_2^0 = \begin{bmatrix} 0 & -1 & 0 & 259.81 \\ 1 & 0 & 0 & 350.00 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+4. **Same result as complex numbers.**
+
+   $$z = 300\,e^{i30^\circ} + 200\,e^{i90^\circ} = (259.81 + 150.00i) + 200i = 259.81 + 350.00i$$ ✅
+
+5. **Answer and check.** The head is at $(259.81, 350.00)$ mm and the last link points along $y_0$, at $90^\circ$. The two methods agree. The DH form costs more arithmetic for a planar arm, but it is the same method that works for any spatial chain. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: The tip of a three-joint arm
+
+A small desktop arm has a waist that turns about a vertical axis, then a shoulder and an elbow with horizontal axes. It carries a camera to look at a part. Find the camera position for one set of joint angles.
+
+```text
+                        L3 = 150 mm, elbow theta3 = -60°
+                  o────────────────* tip
+                 ╱ elbow
+    L2 = 200 mm ╱   shoulder theta2 = 45°
+               ╱
+              o shoulder
+              │
+              │ d1 = 150 mm
+              │
+     ═════════╧═════════  base, waist theta1 = 30° about vertical
+```
+
+**Given:**
+- Link 1 (waist): $\theta_1 = 30^\circ$, $d_1 = 150$ mm, $a_1 = 0$, $\alpha_1 = 90^\circ$
+- Link 2 (shoulder): $\theta_2 = 45^\circ$, $d_2 = 0$, $a_2 = 200$ mm, $\alpha_2 = 0^\circ$
+- Link 3 (elbow): $\theta_3 = -60^\circ$, $d_3 = 0$, $a_3 = 150$ mm, $\alpha_3 = 0^\circ$
+
+**Find:** the position of the tip in the base frame.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Link 1.** The twist of $90^\circ$ turns the next joint axes horizontal:
+
+   $$T_1^0 = \begin{bmatrix} 0.866 & 0 & 0.5 & 0 \\ 0.5 & 0 & -0.866 & 0 \\ 0 & 1 & 0 & 150 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+2. **Links 2 and 3.** Both have $\alpha = 0$, as in a planar arm:
+
+   $$T_2^1 = \begin{bmatrix} 0.7071 & -0.7071 & 0 & 141.42 \\ 0.7071 & 0.7071 & 0 & 141.42 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \quad T_3^2 = \begin{bmatrix} 0.5 & 0.866 & 0 & 75.00 \\ -0.866 & 0.5 & 0 & -129.90 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+3. **Chain the three.** $T_3^0 = T_1^0 T_2^1 T_3^2$:
+
+   $$T_3^0 = \begin{bmatrix} 0.8365 & 0.2241 & 0.5 & 247.95 \\ 0.4830 & 0.1294 & -0.866 & 143.16 \\ -0.2588 & 0.9659 & 0 & 252.60 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+
+   The tip is at $(247.95, 143.16, 252.60)$ mm. ✅
+
+4. **Check by geometry.** The shoulder and elbow work in a vertical plane turned $30^\circ$ about the waist. In that plane the reach and the height are
+
+   $$r = 200\cos 45^\circ + 150\cos(45^\circ - 60^\circ) = 141.42 + 144.89 = 286.31 \text{ mm}$$
+
+   $$z = 150 + 200\sin 45^\circ + 150\sin(-15^\circ) = 150 + 141.42 - 38.82 = 252.60 \text{ mm}$$ ✅
+
+5. **Answer and check.** The tip is at $(247.95, 143.16, 252.60)$ mm. From the geometry, $x = 286.31\cos 30^\circ = 247.95$ and $y = 286.31\sin 30^\circ = 143.16$, the same as the matrix product. The first column of $T_3^0$ is the direction of the last link: it points $15^\circ$ below horizontal ($-\sin 15^\circ = -0.2588$), as $\theta_2 + \theta_3 = -15^\circ$ says. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: One leg of a hexapod stage
+
+A small hexapod (Stewart platform) tilts a camera test stage. Look at one leg only. The controller must know how much this leg changes length when the platform tilts $5^\circ$ about the $y$ axis.
+
+```text
+              P (100, 0, 0) on the platform
+       ┌──────●──────────────┐  platform centre at (0, 0, 500) mm
+       └───────╲─────────────┘
+                ╲  leg
+                 ╲
+                  ╲
+    ═══════════════●═════════  base
+              B (200, 0, 0) mm
+```
+
+**Given:**
+- Base joint: $\mathbf{B} = (200, 0, 0)$ mm
+- Platform joint in the platform frame: $\mathbf{P} = (100, 0, 0)$ mm
+- Platform centre: $\mathbf{t} = (0, 0, 500)$ mm
+- Tilt: $R = R_y(5^\circ)$; the leg on the opposite side has $\mathbf{B} = (-200, 0, 0)$, $\mathbf{P} = (-100, 0, 0)$
+
+**Find:** the leg length at home and after the tilt, and the change of the opposite leg.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Home length.** At home $R = I$, so $\mathbf{p} = (100, 0, 500)$:
+
+   $$L_0 = |(100 - 200,\ 0,\ 500)| = \sqrt{100^2 + 500^2} = 509.90 \text{ mm}$$ ✅
+
+2. **Platform joint after the tilt.** $R_y(5^\circ)(100, 0, 0) = (100\cos 5^\circ, 0, -100\sin 5^\circ) = (99.62, 0, -8.72)$:
+
+   $$\mathbf{p} = R\,\mathbf{P} + \mathbf{t} = (99.62,\ 0,\ 491.28) \text{ mm}$$ ✅
+
+3. **New length.**
+
+   $$L = |(99.62 - 200,\ 0,\ 491.28)| = \sqrt{100.38^2 + 491.28^2} = 501.43 \text{ mm}$$
+
+   The leg shortens by $8.47$ mm. ✅
+
+4. **Opposite leg.** Its platform joint rises to $(-99.62, 0, 508.72)$:
+
+   $$L = \sqrt{100.38^2 + 508.72^2} = 518.52 \text{ mm}$$
+
+   It lengthens by $8.62$ mm. ✅
+
+5. **Answer and check.** One leg goes from 509.90 mm to 501.43 mm, and the opposite one to 518.52 mm. The two changes are close but not equal ($-8.47$ and $+8.62$ mm), because a leg length is a square root, not a straight-line function of the angle. So the controller must solve every leg with the full equation; a fixed mm-per-degree rule would leave a pose error. ✅
+
+</Steps>
+
+</details>
+
 ## Summary and Next Steps
 
 <InArticleAd />

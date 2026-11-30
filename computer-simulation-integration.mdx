@@ -407,6 +407,189 @@ A simulator must earn trust in three tests before its results are used:
 2. **Timing.** Measure the longest cycle under the heaviest load.
 3. **Safety.** Test the stop on the real controllers with simulated robots before the first run with real arms.
 
+## Engineering problems
+
+<InArticleAd />
+
+
+### Problem 1: Euler drift on a SCARA simulation
+
+A simulator steps the first joint of a SCARA robot with Euler's rule. The tool is 400 mm from the joint and the joint turns at a steady $180^\circ$ per second for 2 s. The true tool path is a circle, so any change of radius is error.
+
+```text
+                                      * after one step of r ω h
+                                      │ along the tangent,
+                                      │ a little outside the circle
+     joint o──────────────────────────* tool, on the circle
+                  r = 400 mm
+```
+
+**Given:**
+- Radius: $r = 400$ mm
+- Joint speed: $\omega = 180^\circ/\text{s} = \pi$ rad/s
+- Time steps: $h = 1$ ms and $h = 0.1$ ms; simulated time $T = 2$ s
+
+**Find:** the radius error after one step and after 2 s, for each time step.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Movement in one step.** Along the tangent, the step is $r\omega h$. For $h = 1$ ms:
+
+   $$r\omega h = 400 \times \pi \times 0.001 = 1.2566 \text{ mm}$$ ✅
+
+2. **Radius error after one step.** The point ends at $\sqrt{r^2 + (r\omega h)^2}$ from the joint, so the error is
+
+   $$e_1 = r\left(\sqrt{1 + (\omega h)^2} - 1\right) \approx \frac{r(\omega h)^2}{2} = \frac{400 \times (0.0031416)^2}{2} = 0.00197 \text{ mm} = 1.97\ \mu\text{m}$$ ✅
+
+3. **Error after 2 s with $h = 1$ ms.** There are $N = 2000$ steps, and each one multiplies the radius by $\sqrt{1 + (\omega h)^2}$:
+
+   $$e = r\left[(1 + (\omega h)^2)^{N/2} - 1\right] = 400\left[(1.00000987)^{1000} - 1\right] = 3.97 \text{ mm}$$ ✅
+
+4. **Error after 2 s with $h = 0.1$ ms.** Now $\omega h = 0.00031416$ and $N = 20000$:
+
+   $$e = 400\left[(1 + 9.87 \times 10^{-8})^{10000} - 1\right] = 0.395 \text{ mm}$$ ✅
+
+5. **Answer and check.** With 1 ms steps the simulated tool drifts 1.97 μm per step and 3.97 mm in 2 s. With 0.1 ms steps it drifts 0.395 mm. A step 10 times smaller gives an error 10 times smaller, as expected for Euler's rule, whose total error is proportional to $h$. Both values exceed a typical tolerance of 0.1 mm, so Euler's rule would need a far smaller step here, or a better rule. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Does the control cycle fit?
+
+A small cell has three robot arms on one controller with a 1 kHz control cycle. The engineer measured the longest time of each task. The customer asks whether a fourth or a fifth arm can be added to the same controller.
+
+```text
+ one control cycle at 1 kHz = 1000 µs
+ ├──  kinematics  ──┤├──  collision  ──┤├──  comms  ──┤├──  left  ──┤
+ 0                                                               1000
+```
+
+**Given:**
+- Forward kinematics: $8\ \mu\text{s}$ per robot; inverse kinematics: $95\ \mu\text{s}$ per robot
+- Collision check: $40\ \mu\text{s}$ per pair of robots
+- Communication with the drives: $120\ \mu\text{s}$ per cycle, whatever the number of robots
+- Cycle: $1000\ \mu\text{s}$
+
+**Find:** the time used with 3, 4 and 5 robots, and the largest number of robots that fits.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Time per robot.** $8 + 95 = 103\ \mu\text{s}$. ✅
+
+2. **Number of pairs.** $n(n-1)/2$: 3 pairs for 3 robots, 6 for 4, 10 for 5. ✅
+
+3. **Three robots.**
+
+   $$3(103) + 3(40) + 120 = 309 + 120 + 120 = 549\ \mu\text{s}$$ ✅
+
+4. **Four robots.**
+
+   $$4(103) + 6(40) + 120 = 412 + 240 + 120 = 772\ \mu\text{s}$$ ✅
+
+5. **Five robots.**
+
+   $$5(103) + 10(40) + 120 = 515 + 400 + 120 = 1035\ \mu\text{s}$$
+
+   This is more than the $1000\ \mu\text{s}$ cycle. ✅
+
+6. **Answer and check.** Three robots use 549 μs and four use 772 μs, so a fourth arm fits. Five need 1035 μs, so a fifth does not. The pair checks grow fastest: from 3 robots to 5, the kinematics time grows by $5/3 = 1.7$ times, but the collision time grows by $10/3 = 3.3$ times. For a fifth arm, give the collision check its own core or prune pairs whose robots cannot reach each other. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Broad phase and look-ahead between two arms
+
+Two robots in a cell are each wrapped in a bounding sphere. The broad phase compares the spheres every cycle. The planner also looks 200 ms ahead, which is 200 cycles at 1 kHz.
+
+```text
+        robot A sphere                robot B sphere
+          r = 1.1 m                     r = 1.3 m
+            ( ● )  ─────── d ───────  (  ●  )
+     centre (0, 0, 1.2) m        centre (2.5, 0.4, 1.0) m
+```
+
+**Given:**
+- Sphere A: centre $(0, 0, 1.2)$ m, radius $1.1$ m
+- Sphere B: centre $(2.5, 0.4, 1.0)$ m, radius $1.3$ m
+- The two arms move toward each other at $0.5$ m/s each
+- Control cycle: 1 ms; look-ahead: 200 cycles
+
+**Find:** whether the spheres overlap now, and how many cycles remain before they touch.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Distance between the centres.**
+
+   $$d = \sqrt{2.5^2 + 0.4^2 + 0.2^2} = \sqrt{6.25 + 0.16 + 0.04} = 2.540 \text{ m}$$ ✅
+
+2. **Overlap test.** The spheres touch when $d$ equals the sum of the radii, $1.1 + 1.3 = 2.4$ m. Now $2.540 > 2.4$, so they do not overlap, and the narrow phase is skipped this cycle. ✅
+
+3. **Gap.**
+
+   $$g = 2.540 - 2.4 = 0.140 \text{ m}$$ ✅
+
+4. **Time until the spheres touch.** The arms close at $0.5 + 0.5 = 1.0$ m/s:
+
+   $$t = \frac{0.140}{1.0} = 0.140 \text{ s} = 140 \text{ cycles}$$ ✅
+
+5. **Answer and check.** The spheres do not overlap now; the gap is 0.140 m. They touch in 140 cycles, which is inside the 200-cycle look-ahead, so the planner must already run the narrow phase on the predicted poses, and slow one arm if the detailed shapes would meet. Overlapping spheres do not prove a collision; they only say that the exact test is needed. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: Runge-Kutta against Euler at the same cost
+
+A slower simulator, used to plan the cell offline, steps every 10 ms. The tool point of Problem 1 (400 mm from the joint, $\pi$ rad/s, 2 s) is a good test, because its exact path is known. Runge-Kutta 4 (RK4) calls the velocity 4 times per step and Euler once, so compare them at equal work as well.
+
+**Given:**
+- Motion in complex numbers: $\dot{z} = i\omega z$, with $|z| = 400$ mm and $\omega = \pi$ rad/s
+- Exact step: $z_{k+1} = z_k\, e^{i\omega h}$, which keeps $|z|$
+- Euler step: $z_{k+1} = z_k (1 + i\omega h)$
+- RK4 step for this motion: $z_{k+1} = z_k \left(1 + q + \frac{q^2}{2} + \frac{q^3}{6} + \frac{q^4}{24}\right)$ with $q = i\omega h$
+
+**Find:** the radius error after 2 s for Euler and RK4 at $h = 10$ ms, and for Euler with the same number of velocity calls as RK4.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Size of one step.** $\omega h = \pi \times 0.01 = 0.031416$, and $N = 2 / 0.01 = 200$ steps. ✅
+
+2. **Euler at 10 ms.** Each step multiplies the radius by $|1 + i\omega h| = \sqrt{1 + 0.000987}$:
+
+   $$e = 400\left[(1.000987)^{100} - 1\right] = 400 \times 0.1037 = 41.5 \text{ mm}$$ ✅
+
+3. **RK4 at 10 ms.** The RK4 factor holds the first five terms of $e^{i\omega h}$. Its size differs from 1 by about $(\omega h)^6/144$:
+
+   $$1 - |g| \approx \frac{(0.031416)^6}{144} = 6.7 \times 10^{-12}$$
+
+   $$e \approx 400 \times 200 \times 6.7 \times 10^{-12} = 5.3 \times 10^{-7} \text{ mm}$$
+
+   The radius shrinks by about half a nanometre. ✅
+
+4. **Euler with the same work.** RK4 made $4 \times 200 = 800$ velocity calls. Euler with 800 steps has $h = 2.5$ ms and $\omega h = 0.007854$:
+
+   $$e = 400\left[(1 + 6.17 \times 10^{-5})^{400} - 1\right] = 10.0 \text{ mm}$$ ✅
+
+5. **Answer and check.** At 10 ms, Euler drifts 41.5 mm in 2 s and RK4 drifts $5.3 \times 10^{-7}$ mm. With the same work, Euler still drifts 10.0 mm. The error of RK4 falls with $h^4$ over a run, that of Euler only with $h$, which is why RK4 is the usual choice for offline simulation. Inside a 1 ms real-time loop the cost per step matters more, and a cheap rule with a small step may be the better trade. ✅
+
+</Steps>
+
+</details>
+
 ## Summary and Course Conclusion
 
 <InArticleAd />

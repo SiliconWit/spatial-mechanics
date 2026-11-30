@@ -858,6 +858,204 @@ A robot arm with three joints must carry a sensor to a new pose: three turns abo
 :::
 
 
+## Engineering problems
+
+<InArticleAd />
+
+
+### Problem 1: A hole on a rotary table
+
+A CNC mill has a fourth axis: a rotary table whose axis lies along the machine X axis. A part on the table has a hole whose centre is at $(40, 30, 10)$ mm and whose axis points along $+Z$. The table turns by $+90^\circ$ before the next cut.
+
+```text
+          Z ▲
+            │      hole at (40, 30, 10) mm,
+            │      its axis along +Z
+            │
+            o──────────────────► Y
+           ╱
+          ╱   table axis = X,
+         ╱    turn +90° about it
+        ▼ X
+```
+
+**Given:**
+- Turn: $\alpha = +90^\circ$ about the fixed X axis
+- Hole centre: $(40, 30, 10)$ mm
+- Hole axis: $(0, 0, 1)$
+
+**Find:** the new position of the hole centre and the new direction of its axis.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **The rotation matrix.** With $\cos 90^\circ = 0$ and $\sin 90^\circ = 1$:
+
+   $$R_x(90^\circ) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$$ ✅
+
+2. **New hole centre.**
+
+   $$R_x(90^\circ)\begin{bmatrix} 40 \\ 30 \\ 10 \end{bmatrix} = \begin{bmatrix} 40 \\ 0(30) - 1(10) \\ 1(30) + 0(10) \end{bmatrix} = \begin{bmatrix} 40 \\ -10 \\ 30 \end{bmatrix} \text{ mm}$$ ✅
+
+3. **New hole axis.** A direction turns with the same matrix. The result is the third column of $R_x$:
+
+   $$R_x(90^\circ)\begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ -1 \\ 0 \end{bmatrix}$$ ✅
+
+4. **Answer and check.** The hole centre moves to $(40, -10, 30)$ mm and the hole now points along $-Y$, so the spindle must come in from the $-Y$ side. Checks: the X coordinate did not change, and the distance from the X axis is $\sqrt{30^2 + 10^2} = 31.6$ mm before and $\sqrt{10^2 + 30^2} = 31.6$ mm after. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A calibration matrix that is not a rotation
+
+A 3D scanner on an inspection cell writes the orientation of its frame, seen from the robot frame, into a calibration file. The robot program refuses the file. Test the matrix.
+
+**Given:**
+- Matrix in the calibration file: $M = \begin{bmatrix} 0.6 & 0.8 & 0 \\ 0.8 & -0.6 & 0 \\ 0 & 0 & 1 \end{bmatrix}$
+
+**Find:** whether $M$ is a true rotation, and if not, what is wrong with it.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Length of each column.**
+
+   $$|\mathbf{c}_1| = \sqrt{0.6^2 + 0.8^2} = 1, \quad |\mathbf{c}_2| = \sqrt{0.8^2 + 0.6^2} = 1, \quad |\mathbf{c}_3| = 1$$ ✅
+
+2. **Right angles between the columns.**
+
+   $$\mathbf{c}_1 \cdot \mathbf{c}_2 = 0.6(0.8) + 0.8(-0.6) + 0 = 0, \qquad \mathbf{c}_1 \cdot \mathbf{c}_3 = \mathbf{c}_2 \cdot \mathbf{c}_3 = 0$$
+
+   So $M^T M = I$. ✅
+
+3. **Determinant.**
+
+   $$\det M = 1 \times \big(0.6(-0.6) - 0.8(0.8)\big) = -0.36 - 0.64 = -1$$ ✅
+
+4. **What it means.** A determinant of $-1$ is a mirror image. The three axes of the scanner frame form a left-handed set: $\mathbf{c}_1 \times \mathbf{c}_2 = (0, 0, -1)$, but the file says $\mathbf{c}_3 = (0, 0, 1)$. No turn of a real body can produce this. A common cause is a sensor whose image axis points down while the software assumes it points up. ✅
+
+5. **Answer and check.** $M$ passes the first two tests and fails the third, so it is not a rotation. If the third axis is the wrong one, the corrected matrix has $\mathbf{c}_3 = \mathbf{c}_1 \times \mathbf{c}_2 = (0, 0, -1)$, and its determinant is $+1$. Which axis is wrong must be found on the scanner itself. The program was right to refuse the file. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: The order of two turns on a 5-axis head
+
+A 5-axis machine tilts its spindle with a B axis (a turn about the fixed Y axis) and swings it with a C axis (a turn about the fixed Z axis). The tool starts along $+Z$. Two programs make the same two turns, $30^\circ$ about Y and $90^\circ$ about Z, in opposite orders.
+
+```text
+          Z ▲  tool starts here, along +Z
+            │
+            │
+            │
+            o──────────────────► Y
+           ╱   B: 30° about Y
+          ╱    C: 90° about Z
+         ▼ X
+```
+
+**Given:**
+- B turn: $30^\circ$ about the fixed Y axis
+- C turn: $90^\circ$ about the fixed Z axis
+- Tool direction at the start: $(0, 0, 1)$
+
+**Find:** the tool direction after B then C, after C then B, and the angle between the two.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **The two matrices.** With $\cos 30^\circ = 0.866$, $\sin 30^\circ = 0.5$:
+
+   $$R_y(30^\circ) = \begin{bmatrix} 0.866 & 0 & 0.5 \\ 0 & 1 & 0 \\ -0.5 & 0 & 0.866 \end{bmatrix}, \qquad R_z(90^\circ) = \begin{bmatrix} 0 & -1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+2. **B first, then C.** Both turns are about fixed axes, so the first one is written on the right: $R_A = R_z(90^\circ) R_y(30^\circ)$. The tool direction is its third column:
+
+   $$R_y(30^\circ)\begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0.5 \\ 0 \\ 0.866 \end{bmatrix}, \qquad R_z(90^\circ)\begin{bmatrix} 0.5 \\ 0 \\ 0.866 \end{bmatrix} = \begin{bmatrix} 0 \\ 0.5 \\ 0.866 \end{bmatrix}$$ ✅
+
+3. **C first, then B.** $R_B = R_y(30^\circ) R_z(90^\circ)$. A turn about Z does not move a vector along Z:
+
+   $$R_z(90^\circ)\begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}, \qquad R_y(30^\circ)\begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0.5 \\ 0 \\ 0.866 \end{bmatrix}$$ ✅
+
+4. **Angle between the two tool directions.** Both are unit vectors, so
+
+   $$\cos\phi = (0)(0.5) + (0.5)(0) + (0.866)(0.866) = 0.75, \qquad \phi = 41.4^\circ$$ ✅
+
+5. **Answer and check.** B then C points the tool along $(0, 0.5, 0.866)$, tilted toward $+Y$. C then B points it along $(0.5, 0, 0.866)$, tilted toward $+X$. The two differ by $41.4^\circ$. Both are tilted $30^\circ$ from Z (third entry $0.866 = \cos 30^\circ$), as they must be; only the direction of the tilt changes. When C comes first, it only spins the tool about its own axis, so it does not change where the tool points. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: A camera on the robot wrist
+
+A robot carries a camera on its flange (eye-in-hand). The camera looks along its own $+z$ axis, straight down at the table. It reports a hole on a part, and the robot must also know where a second hole will appear in the picture.
+
+```text
+              ┌──────────┐ flange at (500, 0, 400) mm,
+              │  flange  │ turned: Rz(30°) Rx(180°)
+              └────┬─────┘
+                   │  camera 60 mm along the flange y
+               ┌───┴───┐ and 50 mm along the flange z
+               │camera │
+               └───┬───┘
+                   │ looks along its +z, down
+                   ▼
+    ════════════════════════════════════ table, Z = 0
+```
+
+**Given:**
+- Flange in the base frame: $R_f = R_z(30^\circ) R_x(180^\circ)$, position $(500, 0, 400)$ mm
+- Camera in the flange frame: no turn, offset $(0, 60, 50)$ mm
+- Hole 1 seen by the camera: $(10, -20, 300)$ mm in the camera frame
+- Hole 2 in the base frame: $(520, -30, 20)$ mm
+
+**Find:** hole 1 in the base frame, and hole 2 in the camera frame.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Flange rotation.** $R_x(180^\circ)$ turns $y$ and $z$ to $-y$ and $-z$. Then $R_z(30^\circ)$ turns the result about Z:
+
+   $$R_f = \begin{bmatrix} 0.866 & 0.5 & 0 \\ 0.5 & -0.866 & 0 \\ 0 & 0 & -1 \end{bmatrix}$$
+
+   Its third column $(0, 0, -1)$ shows that the flange $z$ axis points down. ✅
+
+2. **Camera in the base frame.** Chain the two matrices: $T_{bc} = T_{bf} T_{fc}$. The camera has no turn of its own, so its rotation is $R_f$, and its origin is $R_f(0, 60, 50) + (500, 0, 400)$:
+
+   $$T_{bc} = \begin{bmatrix} 0.866 & 0.5 & 0 & 530.00 \\ 0.5 & -0.866 & 0 & -51.96 \\ 0 & 0 & -1 & 350.00 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+3. **Hole 1 in the base frame.** Multiply $T_{bc}$ by $(10, -20, 300, 1)$:
+
+   $$x = 0.866(10) + 0.5(-20) + 530 = 528.66, \quad y = 0.5(10) - 0.866(-20) - 51.96 = -29.64, \quad z = -300 + 350 = 50$$
+
+   Hole 1 is at $(528.66, -29.64, 50.00)$ mm. ✅
+
+4. **Inverse of $T_{bc}$.** The rotation block becomes $R^T$ and the last column becomes $-R^T\mathbf{t}$:
+
+   $$-R^T\mathbf{t} = -\begin{bmatrix} 0.866(530) + 0.5(-51.96) \\ 0.5(530) - 0.866(-51.96) \\ -350 \end{bmatrix} = \begin{bmatrix} -433.01 \\ -310.00 \\ 350.00 \end{bmatrix}$$ ✅
+
+5. **Hole 2 in the camera frame.** $R^T$ equals $R_f$ here, because $R_f$ is symmetric:
+
+   $$x_c = 0.866(520) + 0.5(-30) - 433.01 = 2.32, \quad y_c = 0.5(520) - 0.866(-30) - 310.00 = -24.02, \quad z_c = -20 + 350 = 330$$
+
+   Hole 2 is at $(2.32, -24.02, 330.00)$ mm in the camera frame. ✅
+
+6. **Answer and check.** Hole 1 is at $(528.7, -29.6, 50.0)$ mm in the base frame, and hole 2 appears at $(2.3, -24.0, 330.0)$ mm in the camera frame. Check the depths: the camera lens is 350 mm above the table, so a point 50 mm high is 300 mm away along the camera $z$ axis, and a point 20 mm high is 330 mm away. Both agree with the results. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />

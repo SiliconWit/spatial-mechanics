@@ -923,6 +923,221 @@ The end points of a segment are not enough for a collision check. The closest po
 
 </details>
 
+## Engineering problems
+
+<InArticleAd />
+
+
+### Problem 1: Turn first or shift first
+
+A pick-and-place machine finds a board by its fiducial mark, a small copper dot printed on the board. The drawing puts the mark at $z = 30 + 10i$ mm. On the conveyor the board lies turned by $90^\circ$ about the origin of the drawing and shifted by 50 mm along $x$ and 20 mm along $y$. One programmer applies the turn first, another applies the shift first.
+
+**Given:**
+- Mark in the drawing: $z = 30 + 10i$ mm
+- Turn: $\alpha = 90^\circ$ counterclockwise, about the origin of the drawing
+- Shift: $50 + 20i$ mm
+
+**Find:** where the mark ends in each order, and how far apart the two results are.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Turn operator.**
+
+   $$e^{i90^\circ} = \cos 90^\circ + i \sin 90^\circ = i$$ ✅
+
+2. **Turn, then shift.** Use $i^2 = -1$:
+
+   $$z' = z \cdot i + (50 + 20i) = (30i - 10) + 50 + 20i = 40 + 50i$$
+
+   The mark is at $(40, 50)$ mm. ✅
+
+3. **Shift, then turn.**
+
+   $$z' = (z + 50 + 20i) \cdot i = (80 + 30i) \cdot i = -30 + 80i$$
+
+   The mark is at $(-30, 80)$ mm. ✅
+
+4. **Distance between the two results.**
+
+   $$|(40 + 50i) - (-30 + 80i)| = |70 - 30i| = \sqrt{70^2 + 30^2} = 76.2 \text{ mm}$$ ✅
+
+5. **Answer and check.** Turn first gives $(40, 50)$ mm and shift first gives $(-30, 80)$ mm, 76.2 mm apart, which is several components away. Check the second result: a turn about the origin keeps distances from the origin, and $|80 + 30i| = |-30 + 80i| = 85.4$ mm. A board program must state the order of the turn and the shift. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Where the tool of a SCARA arm is
+
+A SCARA arm puts labels on boxes. Its encoders, the angle sensors on the joints, read the two joint angles. The controller must know where the tool is before it lowers it.
+
+```text
+                     * tool (x, y) = ?
+                    ╱
+                   ╱   L2 = 150 mm
+                  ╱
+                 o elbow, theta2 = 45° from the line of link 1
+                ╱
+               ╱   L1 = 200 mm
+              ╱    theta1 = 30° from the x axis
+        base o---------------------------------> x
+```
+
+**Given:**
+- Link lengths: $L_1 = 200$ mm, $L_2 = 150$ mm
+- Joint angles: $\theta_1 = 30^\circ$, $\theta_2 = 45^\circ$
+
+**Find:** the position of the tool and its distance from the base.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Link 1 as a complex number.**
+
+   $$z_1 = 200\, e^{i30^\circ} = 200(0.8660 + 0.5000i) = 173.21 + 100.00i \text{ mm}$$ ✅
+
+2. **Link 2.** Its direction from the $x$ axis is $\theta_1 + \theta_2 = 75^\circ$:
+
+   $$z_2 = 150\, e^{i75^\circ} = 150(0.2588 + 0.9659i) = 38.82 + 144.89i \text{ mm}$$ ✅
+
+3. **Tool position.** Put the two arrows end to end:
+
+   $$z = z_1 + z_2 = 212.03 + 244.89i \text{ mm}$$
+
+   The tool is at $(212.03, 244.89)$ mm. ✅
+
+4. **Distance from the base, two ways.** From the result, $|z| = \sqrt{212.03^2 + 244.89^2} = 323.92$ mm. From the triangle of the two links (law of cosines):
+
+   $$r^2 = L_1^2 + L_2^2 + 2L_1L_2\cos\theta_2 = 40000 + 22500 + 60000 \times 0.7071 = 104926, \qquad r = 323.92 \text{ mm}$$ ✅
+
+5. **Answer and check.** The tool is at $(212.0, 244.9)$ mm, 323.9 mm from the base. The two methods agree, and the distance is below the full reach $L_1 + L_2 = 350$ mm, as it must be with the elbow bent. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Two arms for one target
+
+The same SCARA arm must reach a label at $(250, 100)$ mm. The controller needs the joint angles, and it can bend the elbow to either side.
+
+```text
+                 o elbow (one of two places)
+                ╱  ╲
+   L1 = 200 mm ╱    ╲ L2 = 150 mm
+              ╱      ╲
+             ╱        * target (250, 100) mm
+            ╱
+           ╱           r = ? from the base to the target
+     base o-----------------------------------> x
+```
+
+**Given:**
+- Link lengths: $L_1 = 200$ mm, $L_2 = 150$ mm
+- Target: $(x, y) = (250, 100)$ mm
+
+**Find:** the joint angles $\theta_1$ and $\theta_2$ for the elbow-up and the elbow-down arm.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Distance to the target, and can the arm reach it?**
+
+   $$r = \sqrt{250^2 + 100^2} = \sqrt{72500} = 269.26 \text{ mm}$$
+
+   The arm reaches from $L_1 - L_2 = 50$ mm to $L_1 + L_2 = 350$ mm, so the target can be reached. ✅
+
+2. **Elbow angle from the law of cosines.**
+
+   $$\cos\theta_2 = \frac{r^2 - L_1^2 - L_2^2}{2L_1L_2} = \frac{72500 - 40000 - 22500}{60000} = 0.1667, \qquad \theta_2 = \pm 80.41^\circ$$ ✅
+
+3. **Direction of the target from the base.**
+
+   $$\beta = \arctan2(100, 250) = 21.80^\circ$$ ✅
+
+4. **Shoulder angle, elbow-up** ($\theta_2 = +80.41^\circ$):
+
+   $$\alpha = \arctan2(150 \sin 80.41^\circ,\ 200 + 150 \cos 80.41^\circ) = \arctan2(147.90,\ 225.00) = 33.32^\circ$$
+
+   $$\theta_1 = \beta - \alpha = 21.80^\circ - 33.32^\circ = -11.52^\circ$$ ✅
+
+5. **Shoulder angle, elbow-down** ($\theta_2 = -80.41^\circ$). The sine changes sign, so $\alpha = -33.32^\circ$ and
+
+   $$\theta_1 = 21.80^\circ + 33.32^\circ = 55.12^\circ$$ ✅
+
+6. **Check the elbow-up arm with forward kinematics.** $\theta_1 + \theta_2 = 68.89^\circ$:
+
+   $$x = 200(0.9799) + 150(0.3602) = 195.97 + 54.03 = 250.00 \text{ mm}$$
+
+   $$y = 200(-0.1997) + 150(0.9329) = -39.93 + 139.93 = 100.00 \text{ mm}$$ ✅
+
+7. **Answer and check.** Elbow-up: $\theta_1 = -11.52^\circ$, $\theta_2 = 80.41^\circ$. Elbow-down: $\theta_1 = 55.12^\circ$, $\theta_2 = -80.41^\circ$. The two shoulder angles lie the same $33.32^\circ$ on either side of the target direction $21.80^\circ$: the two arms are mirror images about the line from the base to the target. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: From the camera to the robot
+
+A camera above a conveyor finds a part and reports its position in the camera's own frame. The robot needs the position in its own frame. A calibration has measured where the camera frame lies.
+
+```text
+    y (robot)
+    ▲              y_c         x_c
+    │                ╲        ╱
+    │                 ╲      ╱    camera frame,
+    │                  ╲    ╱     turned 30° from the robot frame
+    │                   ╲  ╱
+    │                    o  camera origin at (300, 120) mm
+    │
+    o-----------------------------------------------> x (robot)
+   robot base
+```
+
+**Given:**
+- Camera frame: turned $\theta = 30^\circ$ counterclockwise from the robot frame, origin at $(300, 120)$ mm in the robot frame
+- Part seen by the camera: $(40, 25)$ mm in the camera frame
+- A place point given to the robot: $(350, 160)$ mm in the robot frame
+
+**Find:** the part position in the robot frame, and where the place point appears in the camera frame.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **One matrix for the turn and the shift.** With $\cos 30^\circ = 0.8660$ and $\sin 30^\circ = 0.5$:
+
+   $$H = \begin{bmatrix} 0.8660 & -0.5 & 300 \\ 0.5 & 0.8660 & 120 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+2. **Part in the robot frame.** Multiply $H$ by $(40, 25, 1)$:
+
+   $$x = 40(0.8660) - 25(0.5) + 300 = 34.64 - 12.50 + 300 = 322.14 \text{ mm}$$
+
+   $$y = 40(0.5) + 25(0.8660) + 120 = 20.00 + 21.65 + 120 = 161.65 \text{ mm}$$ ✅
+
+3. **The inverse matrix.** Undo the shift, then undo the turn. The turn block becomes its transpose $R^T$, and the last column becomes $-R^T\mathbf{t}$:
+
+   $$-R^T\mathbf{t} = -\begin{bmatrix} 0.8660(300) + 0.5(120) \\ -0.5(300) + 0.8660(120) \end{bmatrix} = \begin{bmatrix} -319.81 \\ 46.08 \end{bmatrix}, \qquad H^{-1} = \begin{bmatrix} 0.8660 & 0.5 & -319.81 \\ -0.5 & 0.8660 & 46.08 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
+
+4. **Place point in the camera frame.** Multiply $H^{-1}$ by $(350, 160, 1)$:
+
+   $$x_c = 0.8660(350) + 0.5(160) - 319.81 = 303.11 + 80.00 - 319.81 = 63.30 \text{ mm}$$
+
+   $$y_c = -0.5(350) + 0.8660(160) + 46.08 = -175.00 + 138.56 + 46.08 = 9.64 \text{ mm}$$ ✅
+
+5. **Answer and check.** The part is at $(322.14, 161.65)$ mm in the robot frame, and the place point appears at $(63.30, 9.64)$ mm in the camera frame. Check: the part lies $\sqrt{40^2 + 25^2} = 47.17$ mm from the camera origin, and in the robot frame it lies $\sqrt{22.14^2 + 41.65^2} = 47.17$ mm from $(300, 120)$. A turn and a shift keep distances. ✅
+
+</Steps>
+
+</details>
+
 ## Summary and Next Steps
 
 <InArticleAd />

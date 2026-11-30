@@ -875,6 +875,184 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 :::
 
 
+## Engineering problems
+
+<InArticleAd />
+
+
+### Problem 1: Where a pan-tilt sensor looks
+
+An inspection robot carries a pan-tilt head with a range sensor 1.2 m above the floor. The head uses ZYX Euler angles: pan $\gamma$ about Z, then tilt $\beta$ about the new Y, then roll $\alpha$ about the final X. The sensor looks along its own X axis. Z points up.
+
+```text
+              sensor head
+         ┌─────────────┐      looks along its X axis,
+         │  pan, tilt  │      tilted 20° below level
+         └──────┬──────┘
+                │
+                │  1.2 m
+                │
+    ════════════╧══════════════════════════════════ floor, Z = 0
+```
+
+**Given:**
+- ZYX angles: $\gamma = 60^\circ$, $\beta = 20^\circ$, $\alpha = 0^\circ$
+- Sensor height: 1.2 m above the floor, at $(0, 0, 1.2)$ m
+
+**Find:** the direction in which the sensor looks, and the point where its line of sight meets the floor.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **The rotation matrix.** With $\alpha = 0$, $R = R_z(60^\circ) R_y(20^\circ)$:
+
+   $$R = \begin{bmatrix} 0.4698 & -0.8660 & 0.1710 \\ 0.8138 & 0.5000 & 0.2962 \\ -0.3420 & 0 & 0.9397 \end{bmatrix}$$ ✅
+
+2. **Direction of the line of sight.** It is the sensor X axis, the first column of $R$:
+
+   $$\mathbf{x} = (\cos 60^\circ \cos 20^\circ,\ \sin 60^\circ \cos 20^\circ,\ -\sin 20^\circ) = (0.4698,\ 0.8138,\ -0.3420)$$
+
+   The negative Z part means that a positive tilt about Y points the sensor down. ✅
+
+3. **Distance along the line to the floor.** The height falls by 0.3420 m for each metre along the line:
+
+   $$s = \frac{1.2}{0.3420} = 3.509 \text{ m}$$ ✅
+
+4. **Point on the floor.**
+
+   $$(0, 0, 1.2) + 3.509 \times (0.4698, 0.8138, -0.3420) = (1.649,\ 2.855,\ 0) \text{ m}$$ ✅
+
+5. **Answer and check.** The sensor looks along $(0.470, 0.814, -0.342)$ and meets the floor at $(1.65, 2.86)$ m. Check: the horizontal distance is $\sqrt{1.649^2 + 2.855^2} = 3.297$ m, which equals $1.2 / \tan 20^\circ = 3.297$ m, and its direction is $\arctan2(2.855, 1.649) = 60^\circ$, the pan angle. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Reading three angles from an IMU
+
+An inertial measurement unit (IMU) on a drone reports its orientation as a rotation matrix. The ground station shows ZYX Euler angles. Read them from the matrix.
+
+**Given:**
+- Matrix from the IMU: $R = \begin{bmatrix} 0.7399 & -0.6664 & 0.0920 \\ 0.6209 & 0.6240 & -0.4745 \\ 0.2588 & 0.4082 & 0.8754 \end{bmatrix}$
+- Convention: $R = R_z(\gamma) R_y(\beta) R_x(\alpha)$
+
+**Find:** the three angles $\gamma$, $\beta$ and $\alpha$.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Middle angle from $r_{31}$.**
+
+   $$\beta = \arcsin(-r_{31}) = \arcsin(-0.2588) = -15.0^\circ$$ ✅
+
+2. **Check that the pose is not near gimbal lock.** $\cos\beta = 0.966$, far from zero, so the two arctangents are well defined. ✅
+
+3. **Angle about X from $r_{32}$ and $r_{33}$.**
+
+   $$\alpha = \arctan2(0.4082,\ 0.8754) = 25.0^\circ$$ ✅
+
+4. **Angle about Z from $r_{21}$ and $r_{11}$.**
+
+   $$\gamma = \arctan2(0.6209,\ 0.7399) = 40.0^\circ$$ ✅
+
+5. **Answer and check.** $\gamma = 40.0^\circ$, $\beta = -15.0^\circ$, $\alpha = 25.0^\circ$. Check one entry that was not used: $r_{11} = \cos\gamma\cos\beta = \cos 40^\circ \cos 15^\circ = 0.766 \times 0.966 = 0.740$, which matches $0.7399$. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A wrist at gimbal lock
+
+A robot tool points straight down for a drilling job. The controller stores the tool orientation as ZYX angles and must read them back from the matrix below, which the path planner sends.
+
+**Given:**
+- Matrix from the planner: $R = \begin{bmatrix} 0 & 0.5 & 0.866 \\ 0 & 0.866 & -0.5 \\ -1 & 0 & 0 \end{bmatrix}$
+- Convention: $R = R_z(\gamma) R_y(\beta) R_x(\alpha)$
+
+**Find:** which of the three angles can be read from $R$, and one set of angles that gives this matrix.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Middle angle.**
+
+   $$\beta = \arcsin(-r_{31}) = \arcsin(1) = 90^\circ$$
+
+   This is the gimbal lock pose of the ZYX sequence. ✅
+
+2. **The usual formulas fail.** $r_{32} = r_{33} = 0$ and $r_{21} = r_{11} = 0$, so $\arctan2(0, 0)$ has no value for $\alpha$ or for $\gamma$. ✅
+
+3. **What the matrix still holds.** With $\beta = 90^\circ$ the product simplifies to
+
+   $$R_z(\gamma) R_y(90^\circ) R_x(\alpha) = \begin{bmatrix} 0 & \sin(\alpha - \gamma) & \cos(\alpha - \gamma) \\ 0 & \cos(\alpha - \gamma) & -\sin(\alpha - \gamma) \\ -1 & 0 & 0 \end{bmatrix}$$
+
+   Only the difference $\alpha - \gamma$ appears. ✅
+
+4. **Read the difference.**
+
+   $$\alpha - \gamma = \arctan2(r_{12}, r_{22}) = \arctan2(0.5,\ 0.866) = 30^\circ$$ ✅
+
+5. **Choose one set.** The usual rule is to set $\gamma = 0$, so $\alpha = 30^\circ$: $(\gamma, \beta, \alpha) = (0^\circ, 90^\circ, 30^\circ)$. The sets $(20^\circ, 90^\circ, 50^\circ)$ and $(35^\circ, 90^\circ, 65^\circ)$ give the same matrix. ✅
+
+6. **Answer and check.** Only $\beta = 90^\circ$ and the difference $\alpha - \gamma = 30^\circ$ can be read, and every pair with that difference is correct. If the controller picks a set far from the angles of the step before, a wrist joint spins for no reason. So a planner keeps the last angles and chooses the set nearest to them, or keeps the tool a few degrees away from this pose. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: A level camera on a robot on a ramp
+
+A mobile robot climbs a ramp, and its camera must stay level and look $30^\circ$ to the left of the ramp line. The camera sits on a three-motor gimbal built in ZYX order: pan, then tilt, then roll. The IMU gives the body orientation.
+
+```text
+                         camera on a ZYX gimbal,
+                     ┌──┐ level, turned 30° left
+              ┌──────┴──┴──┐
+              │   robot    │ body: Ry(12°) Rx(-5°)
+              └─o────────o─┘
+        ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ ramp, 12° up, 5° side slope
+```
+
+**Given:**
+- Body orientation in the world frame: $R_b = R_y(12^\circ) R_x(-5^\circ)$
+- Wanted camera orientation in the world frame: $R_d = R_z(30^\circ)$
+- The gimbal turns the camera relative to the body: $R_d = R_b R_g$
+
+**Find:** the gimbal matrix $R_g$ and the three gimbal angles.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Solve for the gimbal.** Multiply $R_d = R_b R_g$ on the left by $R_b^{-1} = R_b^T$:
+
+   $$R_g = R_b^T R_d$$ ✅
+
+2. **Body matrix and its transpose.**
+
+   $$R_b = \begin{bmatrix} 0.9781 & -0.0181 & 0.2071 \\ 0 & 0.9962 & 0.0872 \\ -0.2079 & -0.0853 & 0.9744 \end{bmatrix}, \qquad R_b^T = \begin{bmatrix} 0.9781 & 0 & -0.2079 \\ -0.0181 & 0.9962 & -0.0853 \\ 0.2071 & 0.0872 & 0.9744 \end{bmatrix}$$ ✅
+
+3. **Gimbal matrix.** Multiply $R_b^T$ by $R_z(30^\circ)$, whose first two columns are $(0.866, 0.5, 0)$ and $(-0.5, 0.866, 0)$:
+
+   $$R_g = \begin{bmatrix} 0.8471 & -0.4891 & -0.2079 \\ 0.4824 & 0.8718 & -0.0853 \\ 0.2229 & -0.0281 & 0.9744 \end{bmatrix}$$ ✅
+
+4. **Gimbal angles.**
+
+   $$\beta = \arcsin(-0.2229) = -12.88^\circ, \quad \alpha = \arctan2(-0.0281,\ 0.9744) = -1.65^\circ, \quad \gamma = \arctan2(0.4824,\ 0.8471) = 29.66^\circ$$ ✅
+
+5. **Answer and check.** The gimbal must pan $29.66^\circ$, tilt $-12.88^\circ$ and roll $-1.65^\circ$. These are not simply $30^\circ$, $-12^\circ$ and $5^\circ$, because the three turns act about moving axes in a set order. Check: $R_b R_g$ gives back $R_z(30^\circ)$, whose X column $(0.866, 0.5, 0)$ is level and $30^\circ$ to the left. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
