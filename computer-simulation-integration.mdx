@@ -600,7 +600,7 @@ A slower simulator, used to plan the cell offline, steps every 10 ms. The tool p
 - Collision checks go from cheap and rough to costly and exact.
 
 :::tip[Instrument it]
-A simulation can be trusted only when it agrees with the real machine. Put encoders on the driven joints and an inertial sensor (IMU) on the moving link, and check the model against the measured angles. An [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) collects the joint data and [sends it to a running model on siliconwit.io](https://siliconwit.io). A growing difference between model and machine then shows a worn joint or a slipping belt. The joint control itself stays in the firmware.
+A simulation can be trusted only when it agrees with the real machine. Put an encoder on each driven joint (an AS5600 under a diametric magnet works for light joints) and an IMU such as a BNO055 on the moving link, and run the measured joint angles through your model to compare the predicted and measured pose. A growing difference between model and machine then shows a worn joint or a slipping belt, while the joint control itself stays in the firmware. Any logger can keep that difference; [siliconwit.io](https://siliconwit.io), our monitoring service, keeps it as a record with an alert when it grows.
 :::
 
 This lesson ends the course, which began with [kinematic joints and degrees of freedom](/education/spatial-mechanics/kinematic-joints-degrees-freedom/).

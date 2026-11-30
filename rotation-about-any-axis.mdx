@@ -561,7 +561,7 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 :::
 
 :::tip[Instrument it]
-The rotation matrices and quaternions here are exactly what an IMU (inertial measurement unit) reports. A 9-axis IMU (accelerometer, gyroscope, and magnetometer, such as the BNO055 or ICM-20948) fuses its readings into the same orientation you compute by hand, so you can check your transforms against a real board you tilt in your fingers. Wire it to an [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) over I2C, and you can [watch the live orientation on siliconwit.io](https://siliconwit.io) and see the gyro drift that makes the magnetometer correction necessary.
+The rotation matrices and quaternions here are what an IMU (inertial measurement unit) reports. A 9-axis IMU such as a BNO055 or an ICM-20948 fuses its accelerometer, gyroscope and magnetometer into the same orientation you compute by hand, so you can check your transforms against a board you tilt in your fingers. Read it over I2C and log the orientation for an hour at rest, and you see the gyroscope drift that makes the magnetometer correction necessary. Any logger works for that test; [siliconwit.io](https://siliconwit.io), our monitoring service, keeps such a record for a mast, a platform or an arm in service.
 :::
 
 ## Engineering problems
