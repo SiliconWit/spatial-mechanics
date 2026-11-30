@@ -452,7 +452,7 @@ A simulator steps the first joint of a SCARA robot with Euler's rule. The tool i
 
    $$e = 400\left[(1 + 9.87 \times 10^{-8})^{10000} - 1\right] = 0.395 \text{ mm}$$ ✅
 
-5. **Answer and check.** With 1 ms steps the simulated tool drifts 1.97 μm per step and 3.97 mm in 2 s. With 0.1 ms steps it drifts 0.395 mm. A step 10 times smaller gives an error 10 times smaller, as expected for Euler's rule, whose total error is proportional to $h$. Both values exceed a typical tolerance of 0.1 mm, so Euler's rule would need a far smaller step here, or a better rule. ✅
+5. **Answer and check.** <span data-check="1.97" data-unit="μm" data-label="Radius error after one 1 ms step" /> <span data-check="3.97" data-unit="mm" data-label="Radius error after 2 s, 1 ms steps" /> <span data-check="0.395" data-unit="mm" data-label="Radius error after 2 s, 0.1 ms steps" /> With 1 ms steps the simulated tool drifts 1.97 μm per step and 3.97 mm in 2 s. With 0.1 ms steps it drifts 0.395 mm. A step 10 times smaller gives an error 10 times smaller, as expected for Euler's rule, whose total error is proportional to $h$. Both values exceed a typical tolerance of 0.1 mm, so Euler's rule would need a far smaller step here, or a better rule. ✅
 
 </Steps>
 
@@ -499,7 +499,7 @@ A small cell has three robot arms on one controller with a 1 kHz control cycle. 
 
    This is more than the $1000\ \mu\text{s}$ cycle. ✅
 
-6. **Answer and check.** Three robots use 549 μs and four use 772 μs, so a fourth arm fits. Five need 1035 μs, so a fifth does not. The pair checks grow fastest: from 3 robots to 5, the kinematics time grows by $5/3 = 1.7$ times, but the collision time grows by $10/3 = 3.3$ times. For a fifth arm, give the collision check its own core or prune pairs whose robots cannot reach each other. ✅
+6. **Answer and check.** <span data-check="549" data-unit="μs" data-label="Time with 3 robots" /> <span data-check="772" data-unit="μs" data-label="Time with 4 robots" /> <span data-check="1035" data-unit="μs" data-label="Time with 5 robots" /> <span data-check="4" data-label="Largest number of robots that fits" data-tol="0.1" /> Three robots use 549 μs and four use 772 μs, so a fourth arm fits. Five need 1035 μs, so a fifth does not. The pair checks grow fastest: from 3 robots to 5, the kinematics time grows by $5/3 = 1.7$ times, but the collision time grows by $10/3 = 3.3$ times. For a fifth arm, give the collision check its own core or prune pairs whose robots cannot reach each other. ✅
 
 </Steps>
 
@@ -543,7 +543,7 @@ Two robots in a cell are each wrapped in a bounding sphere. The broad phase comp
 
    $$t = \frac{0.140}{1.0} = 0.140 \text{ s} = 140 \text{ cycles}$$ ✅
 
-5. **Answer and check.** The spheres do not overlap now; the gap is 0.140 m. They touch in 140 cycles, which is inside the 200-cycle look-ahead, so the planner must already run the narrow phase on the predicted poses, and slow one arm if the detailed shapes would meet. Overlapping spheres do not prove a collision; they only say that the exact test is needed. ✅
+5. **Answer and check.** <span data-check="0.140" data-unit="m" data-label="Gap between the spheres" data-tol="0.005" /> <span data-check="140" data-label="Cycles before the spheres touch" /> The spheres do not overlap now; the gap is 0.140 m. They touch in 140 cycles, which is inside the 200-cycle look-ahead, so the planner must already run the narrow phase on the predicted poses, and slow one arm if the detailed shapes would meet. Overlapping spheres do not prove a collision; they only say that the exact test is needed. ✅
 
 </Steps>
 
@@ -584,7 +584,7 @@ A slower simulator, used to plan the cell offline, steps every 10 ms. The tool p
 
    $$e = 400\left[(1 + 6.17 \times 10^{-5})^{400} - 1\right] = 10.0 \text{ mm}$$ ✅
 
-5. **Answer and check.** At 10 ms, Euler drifts 41.5 mm in 2 s and RK4 drifts $5.3 \times 10^{-7}$ mm. With the same work, Euler still drifts 10.0 mm. The error of RK4 falls with $h^4$ over a run, that of Euler only with $h$, which is why RK4 is the usual choice for offline simulation. Inside a 1 ms real-time loop the cost per step matters more, and a cheap rule with a small step may be the better trade. ✅
+5. **Answer and check.** <span data-check="41.5" data-unit="mm" data-label="Euler error at 10 ms" /> <span data-check="0.00000053" data-unit="mm" data-label="RK4 error at 10 ms" data-tol="10%" /> <span data-check="10.0" data-unit="mm" data-label="Euler error with the same work" /> At 10 ms, Euler drifts 41.5 mm in 2 s and RK4 drifts $5.3 \times 10^{-7}$ mm. With the same work, Euler still drifts 10.0 mm. The error of RK4 falls with $h^4$ over a run, that of Euler only with $h$, which is why RK4 is the usual choice for offline simulation. Inside a 1 ms real-time loop the cost per step matters more, and a cheap rule with a small step may be the better trade. ✅
 
 </Steps>
 

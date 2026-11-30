@@ -605,7 +605,7 @@ A robot cell machines both faces of a plate. Between the two jobs a flip unit tu
 
    $$R\begin{bmatrix} 30 \\ 10 \\ 5 \end{bmatrix} = \begin{bmatrix} 10 \\ 30 \\ -5 \end{bmatrix} \text{ mm}$$ ✅
 
-4. **Answer and check.** The corner moves to $(10, 30, -5)$ mm: X and Y exchange, and the top face is now underneath. Checks: $\det R = +1$, and a point on the axis, such as $(20, 20, 0)$, does not move. ✅
+4. **Answer and check.** <span data-check="10" data-unit="mm" data-label="New corner x" data-tol="0.5" /> <span data-check="30" data-unit="mm" data-label="New corner y" data-tol="0.5" /> <span data-check="-5" data-unit="mm" data-label="New corner z" data-tol="0.5" /> The corner moves to $(10, 30, -5)$ mm: X and Y exchange, and the top face is now underneath. Checks: $\det R = +1$, and a point on the axis, such as $(20, 20, 0)$, does not move. ✅
 
 </Steps>
 
@@ -659,7 +659,7 @@ Some 5-axis machines tilt the spindle with a head that turns about an axis set a
 
    The spindle is horizontal, $90^\circ$ from vertical. ✅
 
-5. **Answer and check.** At $90^\circ$ the spindle points along $(-0.5, 0.707, -0.5)$, $60^\circ$ from vertical. At $180^\circ$ it points along $(-1, 0, 0)$, horizontal. Check: the spindle always keeps $135^\circ$ to the head axis, because $\hat{V} \cdot \mathbf{v} = -0.7071$ before and $\hat{V} \cdot (-1, 0, 0) = -0.7071$ after. That is why a $45^\circ$ head can reach horizontal but never past it. ✅
+5. **Answer and check.** <span data-check="60" data-unit="deg" data-label="Angle from vertical at 90°" data-tol="0.5" /> <span data-check="90" data-unit="deg" data-label="Angle from vertical at 180°" data-tol="0.5" /> <span data-check="-0.5" data-label="X part of the spindle at 90°" data-tol="0.02" /> At $90^\circ$ the spindle points along $(-0.5, 0.707, -0.5)$, $60^\circ$ from vertical. At $180^\circ$ it points along $(-1, 0, 0)$, horizontal. Check: the spindle always keeps $135^\circ$ to the head axis, because $\hat{V} \cdot \mathbf{v} = -0.7071$ before and $\hat{V} \cdot (-1, 0, 0) = -0.7071$ after. That is why a $45^\circ$ head can reach horizontal but never past it. ✅
 
 </Steps>
 
@@ -693,7 +693,7 @@ A gripper must change the orientation of a part. The first program does it in tw
 
    These match the given matrix. ✅
 
-4. **Answer and check.** One turn of $120^\circ$ about $(1, 1, 1)/\sqrt{3}$ gives the same orientation. The two separate moves turn the part through $90^\circ + 90^\circ = 180^\circ$ in all, so the single turn is shorter. Check by symmetry: the matrix sends X to Y, Y to Z and Z to X, which is one third of a full turn about the line equally inclined to all three axes. ✅
+4. **Answer and check.** <span data-check="120" data-unit="deg" data-label="Angle of the single turn" data-tol="0.5" /> <span data-check="0.5774" data-label="Each component of the unit axis" data-tol="0.01" /> One turn of $120^\circ$ about $(1, 1, 1)/\sqrt{3}$ gives the same orientation. The two separate moves turn the part through $90^\circ + 90^\circ = 180^\circ$ in all, so the single turn is shorter. Check by symmetry: the matrix sends X to Y, Y to Z and Z to X, which is one third of a full turn about the line equally inclined to all three axes. ✅
 
 </Steps>
 
@@ -747,7 +747,7 @@ A welding positioner holds the part on a table tilted $45^\circ$ about X. The ta
 
    which is $1280.6$ mm away from the correct point. ✅
 
-5. **Answer and check.** The weld point moves to $(800, 70.71, 670.71)$ mm. Checks: it is still 100 mm from the axis point $\mathbf{p}$, and $(\mathbf{q}' - \mathbf{p}) \cdot \hat{V} = 0$, so it stayed in the plane of its circle. As one $4 \times 4$ matrix this is $T = T(\mathbf{p})\, R\, T(-\mathbf{p})$: shift to the origin, turn, shift back. ✅
+5. **Answer and check.** <span data-check="800" data-unit="mm" data-label="New weld point x" /> <span data-check="70.71" data-unit="mm" data-label="New weld point y" /> <span data-check="670.71" data-unit="mm" data-label="New weld point z" /> <span data-check="1280.6" data-unit="mm" data-label="Error of the turn about the origin" /> The weld point moves to $(800, 70.71, 670.71)$ mm. Checks: it is still 100 mm from the axis point $\mathbf{p}$, and $(\mathbf{q}' - \mathbf{p}) \cdot \hat{V} = 0$, so it stayed in the plane of its circle. As one $4 \times 4$ matrix this is $T = T(\mathbf{p})\, R\, T(-\mathbf{p})$: shift to the origin, turn, shift back. ✅
 
 </Steps>
 

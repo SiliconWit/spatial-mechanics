@@ -436,7 +436,7 @@ A motor drives the paddle shaft of a mixer through one universal joint, because 
 
    The speed passes a low and a high twice in every turn, so it swings $2 \times 1200 / 60 = 40$ times per second. ✅
 
-5. **Answer and check.** The paddle speed swings between 1127.6 rpm and 1277.0 rpm, 12.4% of the input. The average is still 1200 rpm, because the output makes one full turn for each input turn. For a mixer this is acceptable. For a drive that needs a steady speed, add a second joint bent by the same angle, with its forks in line, or reduce the bend. ✅
+5. **Answer and check.** <span data-check="1127.6" data-unit="rpm" data-label="Lowest paddle speed" /> <span data-check="1277.0" data-unit="rpm" data-label="Highest paddle speed" /> <span data-check="1197.7" data-unit="rpm" data-label="Speed at 45°" /> <span data-check="12.4" data-unit="%" data-label="Size of the swing" data-tol="0.3" /> The paddle speed swings between 1127.6 rpm and 1277.0 rpm, 12.4% of the input. The average is still 1200 rpm, because the output makes one full turn for each input turn. For a mixer this is acceptable. For a drive that needs a steady speed, add a second joint bent by the same angle, with its forks in line, or reduce the bend. ✅
 
 </Steps>
 
@@ -480,7 +480,7 @@ A robot finger bends two joints with one motor through a spatial four-bar: a rev
 
 4. **Is there an idle spin?** The universal joint does not allow a twist about the coupler line, so the coupler can no longer spin on its own. The 1 freedom is the useful one. ✅
 
-5. **Answer and check.** Both designs have one useful freedom: turn the input and the output follows. The R-S-S-R coupler can also spin freely, which does no harm to the motion but lets it rattle and wear the ball joints. The R-S-U-R design removes that spin, at the cost of a joint that must be aligned with the coupler. ✅
+5. **Answer and check.** <span data-check="2" data-label="Mobility of R-S-S-R" data-tol="0.1" /> <span data-check="1" data-label="Useful freedoms of R-S-S-R" data-tol="0.1" /> <span data-check="1" data-label="Mobility of R-S-U-R" data-tol="0.1" /> Both designs have one useful freedom: turn the input and the output follows. The R-S-S-R coupler can also spin freely, which does no harm to the motion but lets it rattle and wear the ball joints. The R-S-U-R design removes that spin, at the cost of a joint that must be aligned with the coupler. ✅
 
 </Steps>
 
@@ -529,7 +529,7 @@ A two-finger gripper picks a 0.3 kg aluminum block by its sides. Only friction a
 
    $$N = \frac{2 \times 3.843}{2 \times 0.5} = 7.686 \text{ N}$$ ✅
 
-5. **Answer and check.** Each tip must press with 5.9 N to hold the block still and 7.7 N during the lift. The squeeze is larger than the weight because friction gives only half the pressing force here ($\mu = 0.5$). Fingertip force sensors let the controller press just hard enough and add force when the block starts to slip. With two point contacts, the block can still turn about the line between the tips, so a heavy block may swing. ✅
+5. **Answer and check.** <span data-check="5.886" data-unit="N" data-label="Squeeze at rest" /> <span data-check="7.686" data-unit="N" data-label="Squeeze during the lift" /> Each tip must press with 5.9 N to hold the block still and 7.7 N during the lift. The squeeze is larger than the weight because friction gives only half the pressing force here ($\mu = 0.5$). Fingertip force sensors let the controller press just hard enough and add force when the block starts to slip. With two point contacts, the block can still turn about the line between the tips, so a heavy block may swing. ✅
 
 </Steps>
 
@@ -578,7 +578,7 @@ A robot finger has two links in one plane: $L_1 = 45$ mm and $L_2 = 30$ mm. The 
 
    $$\sigma^2 = \frac{6163.3 \pm 6013.6}{2} = 6088.4 \text{ or } 74.8, \qquad \sigma_{max} = 78.03, \quad \sigma_{min} = 8.65, \quad \kappa = 9.02$$ ✅
 
-5. **Answer and check.** At $90^\circ$, $\kappa = 2.4$ and the pose meets the rule. At $30^\circ$, $\kappa = 9.0$ and it does not: the tip moves easily sideways but hardly at all toward or away from the knuckle, so a small move in that direction needs large joint motions. At $\theta_2 = 0$, $D = 0$, $\sigma_{min} = 0$ and $\kappa$ has no limit: the straight finger is singular. Solving $\kappa = 5$ gives $\theta_2 \approx 52^\circ$, so for fine control this finger should work with a bend of more than about $52^\circ$. ✅
+5. **Answer and check.** <span data-check="2.42" data-label="Condition number at 90°" /> <span data-check="9.02" data-label="Condition number at 30°" /> At $90^\circ$, $\kappa = 2.4$ and the pose meets the rule. At $30^\circ$, $\kappa = 9.0$ and it does not: the tip moves easily sideways but hardly at all toward or away from the knuckle, so a small move in that direction needs large joint motions. At $\theta_2 = 0$, $D = 0$, $\sigma_{min} = 0$ and $\kappa$ has no limit: the straight finger is singular. Solving $\kappa = 5$ gives $\theta_2 \approx 52^\circ$, so for fine control this finger should work with a bend of more than about $52^\circ$. ✅
 
 </Steps>
 

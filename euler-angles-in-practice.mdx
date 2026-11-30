@@ -924,7 +924,7 @@ An inspection robot carries a pan-tilt head with a range sensor 1.2 m above the 
 
    $$(0, 0, 1.2) + 3.509 \times (0.4698, 0.8138, -0.3420) = (1.649,\ 2.855,\ 0) \text{ m}$$ ✅
 
-5. **Answer and check.** The sensor looks along $(0.470, 0.814, -0.342)$ and meets the floor at $(1.65, 2.86)$ m. Check: the horizontal distance is $\sqrt{1.649^2 + 2.855^2} = 3.297$ m, which equals $1.2 / \tan 20^\circ = 3.297$ m, and its direction is $\arctan2(2.855, 1.649) = 60^\circ$, the pan angle. ✅
+5. **Answer and check.** <span data-check="0.4698" data-label="X part of the line of sight" data-tol="0.01" /> <span data-check="0.8138" data-label="Y part of the line of sight" data-tol="0.01" /> <span data-check="-0.342" data-label="Z part of the line of sight" data-tol="0.01" /> <span data-check="1.649" data-unit="m" data-label="Floor point x" /> <span data-check="2.855" data-unit="m" data-label="Floor point y" /> The sensor looks along $(0.470, 0.814, -0.342)$ and meets the floor at $(1.65, 2.86)$ m. Check: the horizontal distance is $\sqrt{1.649^2 + 2.855^2} = 3.297$ m, which equals $1.2 / \tan 20^\circ = 3.297$ m, and its direction is $\arctan2(2.855, 1.649) = 60^\circ$, the pan angle. ✅
 
 </Steps>
 
@@ -959,7 +959,7 @@ An inertial measurement unit (IMU) on a drone reports its orientation as a rotat
 
    $$\gamma = \arctan2(0.6209,\ 0.7399) = 40.0^\circ$$ ✅
 
-5. **Answer and check.** $\gamma = 40.0^\circ$, $\beta = -15.0^\circ$, $\alpha = 25.0^\circ$. Check one entry that was not used: $r_{11} = \cos\gamma\cos\beta = \cos 40^\circ \cos 15^\circ = 0.766 \times 0.966 = 0.740$, which matches $0.7399$. ✅
+5. **Answer and check.** <span data-check="40.0" data-unit="deg" data-label="gamma" data-tol="0.5" /> <span data-check="-15.0" data-unit="deg" data-label="beta" data-tol="0.5" /> <span data-check="25.0" data-unit="deg" data-label="alpha" data-tol="0.5" /> $\gamma = 40.0^\circ$, $\beta = -15.0^\circ$, $\alpha = 25.0^\circ$. Check one entry that was not used: $r_{11} = \cos\gamma\cos\beta = \cos 40^\circ \cos 15^\circ = 0.766 \times 0.966 = 0.740$, which matches $0.7399$. ✅
 
 </Steps>
 
@@ -1000,7 +1000,7 @@ A robot tool points straight down for a drilling job. The controller stores the 
 
 5. **Choose one set.** The usual rule is to set $\gamma = 0$, so $\alpha = 30^\circ$: $(\gamma, \beta, \alpha) = (0^\circ, 90^\circ, 30^\circ)$. The sets $(20^\circ, 90^\circ, 50^\circ)$ and $(35^\circ, 90^\circ, 65^\circ)$ give the same matrix. ✅
 
-6. **Answer and check.** Only $\beta = 90^\circ$ and the difference $\alpha - \gamma = 30^\circ$ can be read, and every pair with that difference is correct. If the controller picks a set far from the angles of the step before, a wrist joint spins for no reason. So a planner keeps the last angles and chooses the set nearest to them, or keeps the tool a few degrees away from this pose. ✅
+6. **Answer and check.** <span data-check="90" data-unit="deg" data-label="beta" data-tol="0.5" /> <span data-check="30" data-unit="deg" data-label="alpha minus gamma" data-tol="0.5" /> Only $\beta = 90^\circ$ and the difference $\alpha - \gamma = 30^\circ$ can be read, and every pair with that difference is correct. If the controller picks a set far from the angles of the step before, a wrist joint spins for no reason. So a planner keeps the last angles and chooses the set nearest to them, or keeps the tool a few degrees away from this pose. ✅
 
 </Steps>
 
@@ -1047,7 +1047,7 @@ A mobile robot climbs a ramp, and its camera must stay level and look $30^\circ$
 
    $$\beta = \arcsin(-0.2229) = -12.88^\circ, \quad \alpha = \arctan2(-0.0281,\ 0.9744) = -1.65^\circ, \quad \gamma = \arctan2(0.4824,\ 0.8471) = 29.66^\circ$$ ✅
 
-5. **Answer and check.** The gimbal must pan $29.66^\circ$, tilt $-12.88^\circ$ and roll $-1.65^\circ$. These are not simply $30^\circ$, $-12^\circ$ and $5^\circ$, because the three turns act about moving axes in a set order. Check: $R_b R_g$ gives back $R_z(30^\circ)$, whose X column $(0.866, 0.5, 0)$ is level and $30^\circ$ to the left. ✅
+5. **Answer and check.** <span data-check="29.66" data-unit="deg" data-label="Pan angle gamma" data-tol="0.3" /> <span data-check="-12.88" data-unit="deg" data-label="Tilt angle beta" data-tol="0.3" /> <span data-check="-1.65" data-unit="deg" data-label="Roll angle alpha" data-tol="0.3" /> The gimbal must pan $29.66^\circ$, tilt $-12.88^\circ$ and roll $-1.65^\circ$. These are not simply $30^\circ$, $-12^\circ$ and $5^\circ$, because the three turns act about moving axes in a set order. Check: $R_b R_g$ gives back $R_z(30^\circ)$, whose X column $(0.866, 0.5, 0)$ is level and $30^\circ$ to the left. ✅
 
 </Steps>
 

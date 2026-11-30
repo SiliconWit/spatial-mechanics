@@ -1009,7 +1009,7 @@ An inspection camera sits on a pan-tilt head. The head pans about a vertical axi
 
    $$F = 6(n - 1) - \sum c_i = 6(3) - 15 = 18 - 15 = 3$$ ✅
 
-4. **Answer and check.** The head has 3 degrees of freedom and needs 3 motors. Check by naming them: pan, tilt and the forward slide. This is an open chain, so the freedoms of the joints simply add: $1 + 1 + 1 = 3$. The camera cannot roll about its line of sight, so a picture taken on a slope stays tilted unless the software turns it. ✅
+4. **Answer and check.** <span data-check="3" data-label="Degrees of freedom" data-tol="0.1" /> <span data-check="3" data-label="Number of motors" data-tol="0.1" /> The head has 3 degrees of freedom and needs 3 motors. Check by naming them: pan, tilt and the forward slide. This is an open chain, so the freedoms of the joints simply add: $1 + 1 + 1 = 3$. The camera cannot roll about its line of sight, so a picture taken on a slope stays tilted unless the software turns it. ✅
 
 </Steps>
 
@@ -1060,7 +1060,7 @@ A delta printer moves its nozzle with three carriages that slide up and down thr
 
    $$F_{useful} = 9 - 6 = 3$$ ✅
 
-5. **Answer and check.** Grübler gives 9, of which 6 are rods that spin in place, so the nozzle has 3 useful freedoms: X, Y and Z. That matches the 3 motors, one per carriage. The rods work in parallel pairs, which keep the effector level; that is why the nozzle cannot tilt, which a printer does not need. ✅
+5. **Answer and check.** <span data-check="9" data-label="Mobility from Grübler" data-tol="0.1" /> <span data-check="3" data-label="Useful freedoms of the nozzle" data-tol="0.1" /> Grübler gives 9, of which 6 are rods that spin in place, so the nozzle has 3 useful freedoms: X, Y and Z. That matches the 3 motors, one per carriage. The rods work in parallel pairs, which keep the effector level; that is why the nozzle cannot tilt, which a printer does not need. ✅
 
 </Steps>
 
@@ -1100,7 +1100,7 @@ A six-axis robot hands a gear housing to a four-axis SCARA robot (three hinges a
 
 3. **Which motions remain.** The part can still move only in the ways the SCARA allows: X, Y, Z and a turn about the vertical axis. It cannot tilt, because the SCARA cannot tilt. ✅
 
-4. **Answer and check.** The system has 4 degrees of freedom, but 10 motors. If both robots run fixed position programs, any small error makes the motors fight each other through the part. During the handover, one robot should lead and the other should follow with low stiffness (a compliant mode), or one gripper should open first. ✅
+4. **Answer and check.** <span data-check="4" data-label="Degrees of freedom while both hold the part" data-tol="0.1" /> The system has 4 degrees of freedom, but 10 motors. If both robots run fixed position programs, any small error makes the motors fight each other through the part. During the handover, one robot should lead and the other should follow with low stiffness (a compliant mode), or one gripper should open first. ✅
 
 </Steps>
 
@@ -1144,7 +1144,7 @@ A parallel gripper moves each jaw with a four-bar linkage: the gripper body, two
 
    $$-2 + 3 = 1$$ ✅
 
-4. **Answer and check.** The spatial count gives $-2$, but the gripper moves with 1 freedom, as the planar count says. One motor opens and closes the jaw, which matches the real gripper. The cost of the repeated constraints: the four hinge axes must be parallel within close limits, or the linkage binds. A designer who wants tolerance to error replaces two hinges by ball joints, as in a spatial four-bar. ✅
+4. **Answer and check.** <span data-check="-2" data-label="Spatial Grübler mobility" data-tol="0.1" /> <span data-check="1" data-label="Planar mobility" data-tol="0.1" /> The spatial count gives $-2$, but the gripper moves with 1 freedom, as the planar count says. One motor opens and closes the jaw, which matches the real gripper. The cost of the repeated constraints: the four hinge axes must be parallel within close limits, or the linkage binds. A designer who wants tolerance to error replaces two hinges by ball joints, as in a spatial four-bar. ✅
 
 </Steps>
 

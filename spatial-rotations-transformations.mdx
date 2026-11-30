@@ -903,7 +903,7 @@ A CNC mill has a fourth axis: a rotary table whose axis lies along the machine X
 
    $$R_x(90^\circ)\begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ -1 \\ 0 \end{bmatrix}$$ ✅
 
-4. **Answer and check.** The hole centre moves to $(40, -10, 30)$ mm and the hole now points along $-Y$, so the spindle must come in from the $-Y$ side. Checks: the X coordinate did not change, and the distance from the X axis is $\sqrt{30^2 + 10^2} = 31.6$ mm before and $\sqrt{10^2 + 30^2} = 31.6$ mm after. ✅
+4. **Answer and check.** <span data-check="-10" data-unit="mm" data-label="New hole centre y" data-tol="0.5" /> <span data-check="30" data-unit="mm" data-label="New hole centre z" data-tol="0.5" /> <span data-check="-1" data-label="Y part of the new hole axis" data-tol="0.05" /> The hole centre moves to $(40, -10, 30)$ mm and the hole now points along $-Y$, so the spindle must come in from the $-Y$ side. Checks: the X coordinate did not change, and the distance from the X axis is $\sqrt{30^2 + 10^2} = 31.6$ mm before and $\sqrt{10^2 + 30^2} = 31.6$ mm after. ✅
 
 </Steps>
 
@@ -939,7 +939,7 @@ A 3D scanner on an inspection cell writes the orientation of its frame, seen fro
 
 4. **What it means.** A determinant of $-1$ is a mirror image. The three axes of the scanner frame form a left-handed set: $\mathbf{c}_1 \times \mathbf{c}_2 = (0, 0, -1)$, but the file says $\mathbf{c}_3 = (0, 0, 1)$. No turn of a real body can produce this. A common cause is a sensor whose image axis points down while the software assumes it points up. ✅
 
-5. **Answer and check.** $M$ passes the first two tests and fails the third, so it is not a rotation. If the third axis is the wrong one, the corrected matrix has $\mathbf{c}_3 = \mathbf{c}_1 \times \mathbf{c}_2 = (0, 0, -1)$, and its determinant is $+1$. Which axis is wrong must be found on the scanner itself. The program was right to refuse the file. ✅
+5. **Answer and check.** <span data-check="-1" data-label="Determinant of M" data-tol="0.05" /> $M$ passes the first two tests and fails the third, so it is not a rotation. If the third axis is the wrong one, the corrected matrix has $\mathbf{c}_3 = \mathbf{c}_1 \times \mathbf{c}_2 = (0, 0, -1)$, and its determinant is $+1$. Which axis is wrong must be found on the scanner itself. The program was right to refuse the file. ✅
 
 </Steps>
 
@@ -988,7 +988,7 @@ A 5-axis machine tilts its spindle with a B axis (a turn about the fixed Y axis)
 
    $$\cos\phi = (0)(0.5) + (0.5)(0) + (0.866)(0.866) = 0.75, \qquad \phi = 41.4^\circ$$ ✅
 
-5. **Answer and check.** B then C points the tool along $(0, 0.5, 0.866)$, tilted toward $+Y$. C then B points it along $(0.5, 0, 0.866)$, tilted toward $+X$. The two differ by $41.4^\circ$. Both are tilted $30^\circ$ from Z (third entry $0.866 = \cos 30^\circ$), as they must be; only the direction of the tilt changes. When C comes first, it only spins the tool about its own axis, so it does not change where the tool points. ✅
+5. **Answer and check.** <span data-check="0.5" data-label="Y part of the tool, B then C" data-tol="0.02" /> <span data-check="0.5" data-label="X part of the tool, C then B" data-tol="0.02" /> <span data-check="41.4" data-unit="deg" data-label="Angle between the two directions" data-tol="0.5" /> B then C points the tool along $(0, 0.5, 0.866)$, tilted toward $+Y$. C then B points it along $(0.5, 0, 0.866)$, tilted toward $+X$. The two differ by $41.4^\circ$. Both are tilted $30^\circ$ from Z (third entry $0.866 = \cos 30^\circ$), as they must be; only the direction of the tilt changes. When C comes first, it only spins the tool about its own axis, so it does not change where the tool points. ✅
 
 </Steps>
 
@@ -1050,7 +1050,7 @@ A robot carries a camera on its flange (eye-in-hand). The camera looks along its
 
    Hole 2 is at $(2.32, -24.02, 330.00)$ mm in the camera frame. ✅
 
-6. **Answer and check.** Hole 1 is at $(528.7, -29.6, 50.0)$ mm in the base frame, and hole 2 appears at $(2.3, -24.0, 330.0)$ mm in the camera frame. Check the depths: the camera lens is 350 mm above the table, so a point 50 mm high is 300 mm away along the camera $z$ axis, and a point 20 mm high is 330 mm away. Both agree with the results. ✅
+6. **Answer and check.** <span data-check="528.66" data-unit="mm" data-label="Hole 1 x in the base frame" /> <span data-check="-29.64" data-unit="mm" data-label="Hole 1 y in the base frame" data-tol="0.5" /> <span data-check="50" data-unit="mm" data-label="Hole 1 z in the base frame" data-tol="0.5" /> <span data-check="2.32" data-unit="mm" data-label="Hole 2 x in the camera frame" data-tol="0.3" /> <span data-check="-24.02" data-unit="mm" data-label="Hole 2 y in the camera frame" data-tol="0.5" /> <span data-check="330" data-unit="mm" data-label="Hole 2 z in the camera frame" /> Hole 1 is at $(528.7, -29.6, 50.0)$ mm in the base frame, and hole 2 appears at $(2.3, -24.0, 330.0)$ mm in the camera frame. Check the depths: the camera lens is 350 mm above the table, so a point 50 mm high is 300 mm away along the camera $z$ axis, and a point 20 mm high is 330 mm away. Both agree with the results. ✅
 
 </Steps>
 

@@ -439,7 +439,7 @@ A robot arm's DH table has a row with a turn of $90^\circ$, an offset of 150 mm,
 
 4. **Axes of the new frame.** The columns of the rotation block: $x_1 = (0, 1, 0)$, $y_1 = (0, 0, -1)$, $z_1 = (-1, 0, 0)$. ✅
 
-5. **Answer and check.** The new frame sits at $(0, 300, 150)$ mm and the next joint turns about $(-1, 0, 0)$, a horizontal axis. Check: the turn of $90^\circ$ swung the 300 mm link from $x$ to $y$, and the twist of $-90^\circ$ about the new $x$ axis tipped $z$ from vertical to horizontal. The three columns are unit vectors at right angles, and $x_1 \times y_1 = (-1, 0, 0) = z_1$. ✅
+5. **Answer and check.** <span data-check="0" data-unit="mm" data-label="Origin x" data-tol="0.5" /> <span data-check="300" data-unit="mm" data-label="Origin y" /> <span data-check="150" data-unit="mm" data-label="Origin z" /> <span data-check="-1" data-label="X part of the new z axis" data-tol="0.05" /> The new frame sits at $(0, 300, 150)$ mm and the next joint turns about $(-1, 0, 0)$, a horizontal axis. Check: the turn of $90^\circ$ swung the 300 mm link from $x$ to $y$, and the twist of $-90^\circ$ about the new $x$ axis tipped $z$ from vertical to horizontal. The three columns are unit vectors at right angles, and $x_1 \times y_1 = (-1, 0, 0) = z_1$. ✅
 
 </Steps>
 
@@ -488,7 +488,7 @@ A two-link arm moves a laser engraver head over a flat table. Write its DH table
 
    $$z = 300\,e^{i30^\circ} + 200\,e^{i90^\circ} = (259.81 + 150.00i) + 200i = 259.81 + 350.00i$$ ✅
 
-5. **Answer and check.** The head is at $(259.81, 350.00)$ mm and the last link points along $y_0$, at $90^\circ$. The two methods agree. The DH form costs more arithmetic for a planar arm, but it is the same method that works for any spatial chain. ✅
+5. **Answer and check.** <span data-check="259.81" data-unit="mm" data-label="Head x" /> <span data-check="350.00" data-unit="mm" data-label="Head y" /> <span data-check="90" data-unit="deg" data-label="Direction of the last link" data-tol="0.5" /> The head is at $(259.81, 350.00)$ mm and the last link points along $y_0$, at $90^\circ$. The two methods agree. The DH form costs more arithmetic for a planar arm, but it is the same method that works for any spatial chain. ✅
 
 </Steps>
 
@@ -543,7 +543,7 @@ A small desktop arm has a waist that turns about a vertical axis, then a shoulde
 
    $$z = 150 + 200\sin 45^\circ + 150\sin(-15^\circ) = 150 + 141.42 - 38.82 = 252.60 \text{ mm}$$ ✅
 
-5. **Answer and check.** The tip is at $(247.95, 143.16, 252.60)$ mm. From the geometry, $x = 286.31\cos 30^\circ = 247.95$ and $y = 286.31\sin 30^\circ = 143.16$, the same as the matrix product. The first column of $T_3^0$ is the direction of the last link: it points $15^\circ$ below horizontal ($-\sin 15^\circ = -0.2588$), as $\theta_2 + \theta_3 = -15^\circ$ says. ✅
+5. **Answer and check.** <span data-check="247.95" data-unit="mm" data-label="Tip x" /> <span data-check="143.16" data-unit="mm" data-label="Tip y" /> <span data-check="252.60" data-unit="mm" data-label="Tip z" /> The tip is at $(247.95, 143.16, 252.60)$ mm. From the geometry, $x = 286.31\cos 30^\circ = 247.95$ and $y = 286.31\sin 30^\circ = 143.16$, the same as the matrix product. The first column of $T_3^0$ is the direction of the last link: it points $15^\circ$ below horizontal ($-\sin 15^\circ = -0.2588$), as $\theta_2 + \theta_3 = -15^\circ$ says. ✅
 
 </Steps>
 
@@ -597,7 +597,7 @@ A small hexapod (Stewart platform) tilts a camera test stage. Look at one leg on
 
    It lengthens by $8.62$ mm. ✅
 
-5. **Answer and check.** One leg goes from 509.90 mm to 501.43 mm, and the opposite one to 518.52 mm. The two changes are close but not equal ($-8.47$ and $+8.62$ mm), because a leg length is a square root, not a straight-line function of the angle. So the controller must solve every leg with the full equation; a fixed mm-per-degree rule would leave a pose error. ✅
+5. **Answer and check.** <span data-check="509.90" data-unit="mm" data-label="Leg length at home" /> <span data-check="501.43" data-unit="mm" data-label="Leg length after the tilt" /> <span data-check="8.62" data-unit="mm" data-label="Change of the opposite leg" data-tol="0.1" /> One leg goes from 509.90 mm to 501.43 mm, and the opposite one to 518.52 mm. The two changes are close but not equal ($-8.47$ and $+8.62$ mm), because a leg length is a square root, not a straight-line function of the angle. So the controller must solve every leg with the full equation; a fixed mm-per-degree rule would leave a pose error. ✅
 
 </Steps>
 

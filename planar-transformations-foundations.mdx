@@ -964,7 +964,7 @@ A pick-and-place machine finds a board by its fiducial mark, a small copper dot 
 
    $$|(40 + 50i) - (-30 + 80i)| = |70 - 30i| = \sqrt{70^2 + 30^2} = 76.2 \text{ mm}$$ ✅
 
-5. **Answer and check.** Turn first gives $(40, 50)$ mm and shift first gives $(-30, 80)$ mm, 76.2 mm apart, which is several components away. Check the second result: a turn about the origin keeps distances from the origin, and $|80 + 30i| = |-30 + 80i| = 85.4$ mm. A board program must state the order of the turn and the shift. ✅
+5. **Answer and check.** <span data-check="40" data-unit="mm" data-label="x after turn then shift" data-tol="0.5" /> <span data-check="50" data-unit="mm" data-label="y after turn then shift" /> <span data-check="-30" data-unit="mm" data-label="x after shift then turn" data-tol="0.5" /> <span data-check="80" data-unit="mm" data-label="y after shift then turn" /> <span data-check="76.2" data-unit="mm" data-label="Distance between the two results" /> Turn first gives $(40, 50)$ mm and shift first gives $(-30, 80)$ mm, 76.2 mm apart, which is several components away. Check the second result: a turn about the origin keeps distances from the origin, and $|80 + 30i| = |-30 + 80i| = 85.4$ mm. A board program must state the order of the turn and the shift. ✅
 
 </Steps>
 
@@ -1015,7 +1015,7 @@ A SCARA arm puts labels on boxes. Its encoders, the angle sensors on the joints,
 
    $$r^2 = L_1^2 + L_2^2 + 2L_1L_2\cos\theta_2 = 40000 + 22500 + 60000 \times 0.7071 = 104926, \qquad r = 323.92 \text{ mm}$$ ✅
 
-5. **Answer and check.** The tool is at $(212.0, 244.9)$ mm, 323.9 mm from the base. The two methods agree, and the distance is below the full reach $L_1 + L_2 = 350$ mm, as it must be with the elbow bent. ✅
+5. **Answer and check.** <span data-check="212.03" data-unit="mm" data-label="Tool x" /> <span data-check="244.89" data-unit="mm" data-label="Tool y" /> <span data-check="323.92" data-unit="mm" data-label="Distance from the base" /> The tool is at $(212.0, 244.9)$ mm, 323.9 mm from the base. The two methods agree, and the distance is below the full reach $L_1 + L_2 = 350$ mm, as it must be with the elbow bent. ✅
 
 </Steps>
 
@@ -1077,7 +1077,7 @@ The same SCARA arm must reach a label at $(250, 100)$ mm. The controller needs t
 
    $$y = 200(-0.1997) + 150(0.9329) = -39.93 + 139.93 = 100.00 \text{ mm}$$ ✅
 
-7. **Answer and check.** Elbow-up: $\theta_1 = -11.52^\circ$, $\theta_2 = 80.41^\circ$. Elbow-down: $\theta_1 = 55.12^\circ$, $\theta_2 = -80.41^\circ$. The two shoulder angles lie the same $33.32^\circ$ on either side of the target direction $21.80^\circ$: the two arms are mirror images about the line from the base to the target. ✅
+7. **Answer and check.** <span data-check="-11.52" data-unit="deg" data-label="theta1, elbow-up" data-tol="0.5" /> <span data-check="80.41" data-unit="deg" data-label="theta2, elbow-up" data-tol="0.5" /> <span data-check="55.12" data-unit="deg" data-label="theta1, elbow-down" data-tol="0.5" /> <span data-check="-80.41" data-unit="deg" data-label="theta2, elbow-down" data-tol="0.5" /> Elbow-up: $\theta_1 = -11.52^\circ$, $\theta_2 = 80.41^\circ$. Elbow-down: $\theta_1 = 55.12^\circ$, $\theta_2 = -80.41^\circ$. The two shoulder angles lie the same $33.32^\circ$ on either side of the target direction $21.80^\circ$: the two arms are mirror images about the line from the base to the target. ✅
 
 </Steps>
 
@@ -1132,7 +1132,7 @@ A camera above a conveyor finds a part and reports its position in the camera's 
 
    $$y_c = -0.5(350) + 0.8660(160) + 46.08 = -175.00 + 138.56 + 46.08 = 9.64 \text{ mm}$$ ✅
 
-5. **Answer and check.** The part is at $(322.14, 161.65)$ mm in the robot frame, and the place point appears at $(63.30, 9.64)$ mm in the camera frame. Check: the part lies $\sqrt{40^2 + 25^2} = 47.17$ mm from the camera origin, and in the robot frame it lies $\sqrt{22.14^2 + 41.65^2} = 47.17$ mm from $(300, 120)$. A turn and a shift keep distances. ✅
+5. **Answer and check.** <span data-check="322.14" data-unit="mm" data-label="Part x in the robot frame" /> <span data-check="161.65" data-unit="mm" data-label="Part y in the robot frame" /> <span data-check="63.30" data-unit="mm" data-label="Place point x in the camera frame" data-tol="0.5" /> <span data-check="9.64" data-unit="mm" data-label="Place point y in the camera frame" data-tol="0.5" /> The part is at $(322.14, 161.65)$ mm in the robot frame, and the place point appears at $(63.30, 9.64)$ mm in the camera frame. Check: the part lies $\sqrt{40^2 + 25^2} = 47.17$ mm from the camera origin, and in the robot frame it lies $\sqrt{22.14^2 + 41.65^2} = 47.17$ mm from $(300, 120)$. A turn and a shift keep distances. ✅
 
 </Steps>
 
