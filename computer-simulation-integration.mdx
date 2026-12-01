@@ -130,7 +130,9 @@ $$\sqrt{1500^2 + 2.356^2} = 1500.00185\ \text{mm}$$
 
 The point is now $1.85\ \mu\text{m}$ outside its circle. Every step adds the same error in the same direction. After 200 steps, which is 200 ms, the error is $200 \times 1.85\ \mu\text{m} = 0.37$ mm. The figure below starts on these values.
 
-**Constraints.** When two robots hold one part, their joint positions are tied by equations $\mathbf{g}(\mathbf{q}) = 0$. Stepping errors let $\mathbf{g}$ drift from zero, so after each step the simulator pulls the positions back.
+**Order of accuracy.** Run the same motion twice, with $h$ and with $h/2$, and compare the final errors. Halving the step halves the error of Euler: its error over a run falls in proportion to $h$, so Euler is called first order. RK4's error falls in proportion to $h^4$, so halving the step divides it by $2^4 = 16$: RK4 is fourth order. On a plot of log(error) against log($h$), each rule gives a straight line whose slope is its order, 1 for Euler and 4 for RK4, which is the quickest way to read the order from a test.
+
+**Constraints.** When two robots hold one part, their joint positions are tied by equations $\mathbf{g}(\mathbf{q}) = 0$. Stepping errors let $\mathbf{g}$ drift from zero, so after each step the simulator pulls the positions back. The simplest case is the tool point above, tied to its circle by $g = x^2 + y^2 - r^2 = 0$. After each Euler step, scale the point back onto the circle: multiply its position by $r / \sqrt{x^2 + y^2}$, here $1500 / 1500.00185$. The radius error is then zero at every step, so it can no longer pile up. What projection cannot fix is timing: the step moved the point $\arctan(\omega h) = 1.570799\times 10^{-3}$ rad round the circle instead of $\omega h = 1.570800\times 10^{-3}$ rad, so it falls slightly behind the true motion, about $1.3\times 10^{-9}$ rad a step. Projection keeps the point where it may be; a smaller step or a higher-order rule keeps it on time.
 
 ### Collision Detection and Avoidance
 

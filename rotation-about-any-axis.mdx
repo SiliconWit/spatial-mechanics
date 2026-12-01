@@ -280,7 +280,7 @@ $$
 | **Best use case** | Education, analysis | Implementation |
 | **Connection to** | Euler angles | Quaternions |
 
-**General recommendation:** use Rodrigues' formula in a program (robot control, graphics, simulation). Use the decomposition approach for hand calculation and for derivations, where you need to see each turn.
+**General recommendation:** use Rodrigues' formula in a program (robot control, graphics, simulation). Use the decomposition approach for hand calculation and for derivations, where you need to see each turn. Both methods describe an orientation by one axis and one angle, which has one advantage over Euler angles: there is no gimbal lock, so no orientation loses an angle.
 
 ## Application 5: Satellite Attitude Control for Solar Tracking (Space Systems)
 
@@ -698,6 +698,8 @@ A gripper must change the orientation of a part. The first program does it in tw
 </Steps>
 
 </details>
+
+**Where reading the axis fails.** The skew part divides by $2\sin\theta$, so it works for any angle except $\theta = 0^\circ$ and $\theta = 180^\circ$, where $\sin\theta = 0$. At $0^\circ$ there is no turn and any axis will do. At $180^\circ$ the matrix is symmetric, $R = 2\hat{V}\hat{V}^T - I$ (as in Problem 1), so read the axis from $(R + I)/2 = \hat{V}\hat{V}^T$ instead: take the column with the largest diagonal entry and scale it to unit length. This is the one place where axis and angle need care; Euler angles, by contrast, lose an angle at gimbal lock whatever the method.
 
 ### Problem 4: A tilted positioner whose axis misses the origin
 
