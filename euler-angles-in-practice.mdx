@@ -145,7 +145,7 @@ At that pose the three angles cannot be found uniquely, and near it a small chan
 - Store the orientation as a quaternion, which has no singularity (see [Orientation and Quaternions](/education/robotics/orientation-quaternions/))
 
 
-## Application 3: Robotic Welding of Pipe Joints (Manufacturing)
+## Application 1: Robotic Welding of Pipe Joints (Manufacturing)
 
 <InArticleAd />
 
@@ -153,7 +153,7 @@ At that pose the three angles cannot be found uniquely, and near it a small chan
 A welding robot must weld all the way around a horizontal pipe. This is called orbital welding. The weld is sound only if the torch stays perpendicular to the pipe surface, so the controller needs the torch orientation at each point of the path, as three angles.
 
 :::note[System Problem Statement]
-- **Configuration:** 3-axis welding robot with welding torch
+- **Configuration:** 6-axis welding robot with a welding torch. Its three wrist joints set the torch orientation
 - **Workpiece:** 200mm diameter horizontal steel pipe (aligned with X-axis)
 - **Task:** Calculate torch orientation at 4 key waypoints (top, side, bottom, side) around pipe circumference
 <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
@@ -228,7 +228,7 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
 
 2. **Geometric reasoning: where does the normal point?**
 
-   Imagine standing at the left end of the pipe, looking at the circular cross-section in the YZ-plane:
+   Look at the pipe from the side, with the XY plane on the paper as in item 1, so that +Z comes out of the paper toward you. (In the end view above, the same +Z side is on the right.)
 
    - **At $\theta = 0^\circ$ (top):** Normal points **straight up**, the +Y-direction: $\hat{n} = \hat{y} = (0, 1, 0)$
    - **At $\theta = 90^\circ$ (toward you):** Normal points **out of paper**, the +Z-direction: $\hat{n} = \hat{z} = (0, 0, 1)$
@@ -326,9 +326,10 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
    - A rotation matrix has the tool frame axes as its **columns**
    - Format: $R = [\mathbf{x}_{tool} | \mathbf{y}_{tool} | \mathbf{z}_{tool}]$ (three column vectors side-by-side)
 
+   The first column is the tool X-axis $(0, 0, 1)$, the second the tool Y-axis $(1, 0, 0)$, and the third the tool Z-axis $(0, 1, 0)$:
+
    $$
    R_{tool}(0^\circ) = \begin{bmatrix}
-   \text{x-axis} & \text{y-axis} & \text{z-axis} \\
    0 & 1 & 0 \\
    0 & 0 & 1 \\
    1 & 0 & 0
@@ -506,7 +507,7 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
    | 2 | 180 | Bottom | 90 | 90 | 0 | Avoid (gimbal lock) | Yes |
    | 3 | 270 | Side (-Z) | 180 | 0 | 90 | "Pitch $180^\circ$, Roll $90^\circ$" | No ✅ |
 
-   So the lock is at the top and the bottom of the pipe, where yaw is $\pm 90^\circ$, and the sides are safe.
+   So with this tool frame the lock is at the top and the bottom of the pipe, where yaw is $\pm 90^\circ$, and the sides are safe. Near the top, a small move of the torch changes pitch and roll by large amounts: this is the jump that spoils the weld in the opening story.
 
 </Steps>
 
@@ -553,43 +554,48 @@ The pipe, seen from its left end. The +X axis goes into the page, and the angle 
 </details>
 
 :::note[Engineering Insight]
-**Practical solution:** start the weld from the side ($\theta = 90^\circ$) and keep the path slightly away from the exact top and bottom, where yaw = $\pm 90^\circ$. A controller that stores the orientation as a quaternion does not have this limit.
+**A weld around the whole pipe cannot avoid the top and the bottom.** The lock comes from the choice of tool frame, not from the pipe, so choose the frame again. Keep the torch Z-axis on the normal, and put the tool X-axis along the pipe, $(1, 0, 0)$. Then $\mathbf{y}_{tool} = \mathbf{z}_{tool} \times \mathbf{x}_{tool} = (0, \sin\theta, -\cos\theta)$, and
 
-The place of the singularity depends on how the tool frame is chosen. Another choice of tool frame moves it to another part of the path, and a path planner uses that freedom.
+$$R_{tool}(\theta) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \sin\theta & \cos\theta \\ 0 & -\cos\theta & \sin\theta \end{bmatrix} = R_x(\theta - 90^\circ)$$
+
+Now $r_{31} = 0$ at every point of the path, so $\beta = 0$ and the lock never comes near. One angle, $\alpha = \theta - 90^\circ$, changes smoothly all the way around, and $\gamma$ stays at $0$. ✅
+
+The torch points the same way as before. Only the labels of its two side axes have changed. A controller that stores the orientation as a quaternion has no such pose at all.
 :::
 
-## Application 4: Drone Camera Gimbal Stabilization (Aerial Photography)
+## Application 2: Drone Camera Gimbal Stabilization (Aerial Photography)
 
 <InArticleAd />
 
 
-A drone tilts in the wind, and a camera fixed to its body would film the horizon in place of the ground. A 2-axis gimbal, a mount with two motors, must turn the camera against the tilt so that it keeps pointing straight down.
+A drone tilts in the wind and leans forward to fly, and a camera fixed to its body would film the horizon at a slant in place of the ground below. A 2-axis gimbal, a mount with two motors, must turn the camera against the tilt so that it keeps pointing straight down.
 
 :::note[System Problem Statement]
-- **Configuration:** 2-axis gimbal (roll, pitch) mounted on quadcopter drone
-- **Drone tilt:** Drone is tilted with roll = $10^\circ$ and pitch = $20^\circ$ (from wind or forward flight)
-- **Task:** Calculate gimbal compensation angles to keep camera pointing straight down
+- **Configuration:** 2-axis gimbal on a quadcopter drone. The outer motor rolls the camera about the drone's forward axis, and the inner motor pitches it about its own right-hand axis
+- **Drone tilt:** roll = $10^\circ$ and pitch = $20^\circ$ nose down (forward flight in a side wind)
+- **Task:** find the two motor angles that keep the camera pointing straight down
 <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
   <TailwindWrapper>
 	![A camera gimbal for a drone, with its motors on separate axes](https://cdn.siliconwit.com/education/spatial-mechanics/wiris-drone-camera-gimbal.webp)
   </TailwindWrapper>
 </div>
 **What we need to calculate:**
-1. **Drone orientation matrix** from Euler angles (roll and pitch only, no yaw)
-2. **Desired camera orientation** (pointing straight down in -Y direction)
-3. **Gimbal compensation matrix** $R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$
-4. **Gimbal Euler angles** (roll and pitch) extracted from compensation matrix
-5. **Verification** that camera points straight down after compensation
+1. **Drone orientation matrix** from its Euler angles (roll and pitch; yaw is zero)
+2. **Desired camera orientation** (pointing straight down, the -Y direction)
+3. **Gimbal matrix** $R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$
+4. **Gimbal angles** (roll and pitch) read from that matrix
+5. **Verification** that the camera points straight down
 
-**Key Question:** How do we use rotation matrix inversion to calculate gimbal stabilization commands that cancel out drone motion?
+**Key Question:** How does the inverse of a rotation matrix give the motor angles that cancel the motion of the drone?
 :::
 
 <Card title="Equivalent System Model" icon="document">
 **Given:**
-- **Drone attitude:** Roll $\phi = 10^\circ$, Pitch $\theta = 20^\circ$, Yaw $\psi = 0^\circ$ (ignore yaw for simplicity)
-- **Camera desired orientation:** Pointing straight down (-Y direction)
-- **Coordinate system:** X = forward, Y = up, Z = right
-- **Gimbal convention:** Roll about X-axis, then Pitch about Y-axis
+- **Coordinate system:** the course convention. X = right, Y = up, Z = forward
+- **Drone attitude:** roll $\phi = 10^\circ$ about Z, pitch $\theta = 20^\circ$ about X, yaw $\psi = 0^\circ$
+- **Signs:** a positive turn about Z lifts the right side (the drone banks to the left). A positive turn about X takes the forward axis down (nose down)
+- **Camera:** looks along its own Z-axis. With both motors at $0^\circ$ it looks forward along the drone's Z-axis
+- **Gimbal:** $R_{gimbal} = R_z(\phi_g) \cdot R_x(\theta_g)$: roll $\phi_g$ by the outer motor, then pitch $\theta_g$ by the inner motor
 </Card>
 
 ### Step 1: Drone Orientation Matrix from Euler Angles
@@ -599,77 +605,34 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 
 <Steps>
 
-1. **Understanding the problem:**
+1. **Rotation sequence:**
 
-   The drone body is tilted from level flight: roll $\phi = 10^\circ$ (banking to the right) and pitch $\theta = 20^\circ$ (nose up). A $3 \times 3$ matrix will describe this tilt relative to the ground. From it we find the turn that the gimbal must make.
+   In the course convention the drone turns by yaw about Y, then pitch about the new X, then roll about the final Z. Each turn is about an axis of the moving frame, so each matrix goes on the right. Yaw is $0^\circ$, so it drops out:
+   $$R_{drone} = R_x(\theta) \cdot R_z(\phi) = R_x(20^\circ) \cdot R_z(10^\circ)$$ ✅
 
+2. **Pitch matrix (X-axis, $\theta = 20^\circ$):** with $\cos 20^\circ = 0.9397$ and $\sin 20^\circ = 0.3420$,
 
-2. **Rotation sequence explanation:**
+   $$R_x(20^\circ) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.9397 & -0.3420 \\ 0 & 0.3420 & 0.9397 \end{bmatrix}$$ ✅
 
-   First roll about the X-axis by $\phi = 10^\circ$, then pitch about the Y-axis by $\theta = 20^\circ$. Yaw is $0^\circ$, so it is skipped:
-   $$R_{drone} = R_y(\theta) \cdot R_x(\phi) = R_y(20^\circ) \cdot R_x(10^\circ)$$
+3. **Roll matrix (Z-axis, $\phi = 10^\circ$):** with $\cos 10^\circ = 0.9848$ and $\sin 10^\circ = 0.1736$,
 
-3. **Step-by-step: Roll rotation matrix (X-axis, $\phi = 10^\circ$):**
+   $$R_z(10^\circ) = \begin{bmatrix} 0.9848 & -0.1736 & 0 \\ 0.1736 & 0.9848 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$ ✅
 
-   **Formula for X-axis rotation:**
-   $$R_x(\phi) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos\phi & -\sin\phi \\ 0 & \sin\phi & \cos\phi \end{bmatrix}$$
+4. **Combining the rotations (matrix multiplication):**
 
-   **Substitute $\phi = 10^\circ$:**
-   - $\cos(10^\circ) = 0.9848$
-   - $\sin(10^\circ) = 0.1736$
+   **Row 1:** $(1)(0.9848) = 0.9848$, $\ (1)(-0.1736) = -0.1736$, $\ 0$
 
-   $$R_x(10^\circ) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.9848 & -0.1736 \\ 0 & 0.1736 & 0.9848 \end{bmatrix}$$ ✅
+   **Row 2:** $0.9397(0.1736) = 0.1632$, $\ 0.9397(0.9848) = 0.9254$, $\ -0.3420(1) = -0.3420$
 
-   **Physical meaning:** Rotating $10^\circ$ about X-axis (banking right), like tilting your head to the right.
+   **Row 3:** $0.3420(0.1736) = 0.0594$, $\ 0.3420(0.9848) = 0.3368$, $\ 0.9397(1) = 0.9397$
 
-4. **Step-by-step: Pitch rotation matrix (Y-axis, $\theta = 20^\circ$):**
+   $$R_{drone} = \begin{bmatrix} 0.9848 & -0.1736 & 0 \\ 0.1632 & 0.9254 & -0.3420 \\ 0.0594 & 0.3368 & 0.9397 \end{bmatrix}$$ ✅
 
-   **Formula for Y-axis rotation:**
-   $$R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix}$$
+5. **What does this matrix tell us?**
 
-   **Substitute $\theta = 20^\circ$:**
-   - $\cos(20^\circ) = 0.9397$
-   - $\sin(20^\circ) = 0.3420$
-
-   $$R_y(20^\circ) = \begin{bmatrix} 0.9397 & 0 & 0.3420 \\ 0 & 1 & 0 \\ -0.3420 & 0 & 0.9397 \end{bmatrix}$$ ✅
-
-   **Physical meaning:** Rotating $20^\circ$ about Y-axis (pitching up), like nodding your head upward.
-
-5. **Combining the rotations (matrix multiplication):**
-
-   $$R_{drone} = R_y(20^\circ) \cdot R_x(10^\circ)$$
-
-   $$= \begin{bmatrix} 0.9397 & 0 & 0.3420 \\ 0 & 1 & 0 \\ -0.3420 & 0 & 0.9397 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.9848 & -0.1736 \\ 0 & 0.1736 & 0.9848 \end{bmatrix}$$
-
-   **Matrix multiplication (showing key elements):**
-
-   **Element $(1,1)$:** $0.9397(1) + 0(0) + 0.3420(0) = 0.9397$
-
-   **Element $(1,2)$:** $0.9397(0) + 0(0.9848) + 0.3420(0.1736) = 0.0594$
-
-   **Element $(1,3)$:** $0.9397(0) + 0(-0.1736) + 0.3420(0.9848) = 0.3368$
-
-   **Element $(2,1)$:** $0(1) + 1(0) + 0(0) = 0$
-
-   **Element $(2,2)$:** $0(0) + 1(0.9848) + 0(0.1736) = 0.9848$
-
-   **Element $(2,3)$:** $0(0) + 1(-0.1736) + 0(0.9848) = -0.1736$
-
-   **Element $(3,1)$:** $-0.3420(1) + 0(0) + 0.9397(0) = -0.3420$
-
-   **Element $(3,2)$:** $-0.3420(0) + 0(0.9848) + 0.9397(0.1736) = 0.1631$
-
-   **Element $(3,3)$:** $-0.3420(0) + 0(-0.1736) + 0.9397(0.9848) = 0.9254$
-
-   **Result:**
-   $$R_{drone} = \begin{bmatrix} 0.9397 & 0.0594 & 0.3368 \\ 0 & 0.9848 & -0.1736 \\ -0.3420 & 0.1631 & 0.9254 \end{bmatrix}$$ ✅
-
-6. **What does this matrix tell us?**
-
-   Each **column** of the matrix is one axis of the drone, written in world coordinates: column 1 is "forward" (X), column 2 is "up" (Y) and column 3 is "right" (Z).
-
-   The drone's "up" direction (column 2) is $(0.0594, 0.9848, 0.1631)$: mostly still pointing up ($Y = 0.9848$), but tilted slightly forward and to the side.
-
+   Each **column** is one axis of the drone, written in world coordinates:
+   - Column 3, the drone's forward axis, is $(0, -0.3420, 0.9397)$: the nose is $20^\circ$ below level, since $\arcsin 0.3420 = 20^\circ$ ✅
+   - Column 2, the drone's up axis, is $(-0.1736, 0.9254, 0.3368)$: it leans to the left (the drone has banked) and forward (the nose is down) ✅
 
 </Steps>
 
@@ -684,33 +647,13 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 
 1. **What do we want the camera to do?**
 
-   The camera should point **straight down** and stay level. In our coordinate system, world "down" is the -Y direction, $(0, -1, 0)$. The optical axis of the camera is its own Z-axis, so we want camera Z-axis = $(0, -1, 0)$.
+   The camera should look **straight down**: its Z-axis must be world down, $(0, -1, 0)$. Its X-axis should stay level and to the right, $(1, 0, 0)$, so that the picture is not turned. Then its Y-axis, the top of the picture, must be $\mathbf{z} \times \mathbf{x} = (0, 0, 1)$: the top of the picture faces forward.
 
+2. **The desired orientation matrix:** the three axes are its columns.
 
-2. **What is the desired orientation matrix?**
+   $$R_{desired} = [\mathbf{x}_{cam} | \mathbf{y}_{cam} | \mathbf{z}_{cam}] = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix} = R_x(90^\circ)$$ ✅
 
-   When the camera points straight down with no rotation:
-   - Camera X-axis (forward) points along world X-axis: $(1, 0, 0)$
-   - Camera Y-axis (up on camera) points along world Z-axis: $(0, 0, 1)$
-   - Camera Z-axis (optical axis) points down: $(0, -1, 0)$
-
-   **Building the matrix from these column vectors:**
-   $$R_{desired} = [\mathbf{x}_{cam} | \mathbf{y}_{cam} | \mathbf{z}_{cam}] = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$$ ✅
-
-3. **Verification: does the camera point down?**
-
-   Apply the rotation to the camera's Z-axis unit vector $(0, 0, 1)$:
-
-   $$
-   \mathbf{z}_{world} = R_{desired} \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix} \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ -1 \\ 0 \end{bmatrix}
-   $$ 
-
-   **Result:** $(0, -1, 0)$ means the camera points straight down in the -Y direction. ✅
-
-4. **Physical meaning:**
-
-   This matrix is a **$90^\circ$ rotation about the X-axis**, $R_x(90^\circ)$. It takes the camera Z-axis from the world Z direction to straight down, and it leaves the camera X-axis on the world X-axis.
-
+3. **Physical meaning:** from looking forward, the camera nods down by $90^\circ$ about the X-axis. With the drone level, the gimbal would do exactly this: roll $0^\circ$, pitch $90^\circ$. ✅
 
 </Steps>
 
@@ -723,108 +666,65 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 
 <Steps>
 
-1. **Understanding the problem:**
+1. **The chain of frames:**
 
-   The camera is mounted on the gimbal, and the gimbal is mounted on the drone. So the camera orientation in the world is the drone orientation followed by the gimbal orientation:
+   The camera is on the gimbal, and the gimbal is on the drone. So the camera orientation in the world is the drone orientation followed by the gimbal orientation:
 
    $$R_{camera} = R_{drone} \cdot R_{gimbal}$$
 
-   - $R_{drone}$ is known: how the drone is tilted (Step 1)
-   - $R_{camera} = R_{desired}$ is known: the camera pointing straight down (Step 2)
-   - $R_{gimbal}$ is **what we need to find**
+   $R_{drone}$ is known (Step 1), $R_{camera}$ must equal $R_{desired}$ (Step 2), and $R_{gimbal}$ is the unknown.
 
+2. **Solve for the gimbal:** multiply both sides on the left by $R_{drone}^{-1}$. For a rotation matrix the inverse is the transpose:
 
-2. **Solving for the gimbal orientation:**
+   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{desired} = R_{drone}^T \cdot R_{desired}$$ ✅
 
-   From: $R_{camera} = R_{drone} \cdot R_{gimbal}$
+3. **Transpose of $R_{drone}$ (rows become columns):**
 
-   We can solve for $R_{gimbal}$ by multiplying both sides by $R_{drone}^{-1}$ (the inverse):
+   $$R_{drone}^T = \begin{bmatrix} 0.9848 & 0.1632 & 0.0594 \\ -0.1736 & 0.9254 & 0.3368 \\ 0 & -0.3420 & 0.9397 \end{bmatrix}$$ ✅
 
-   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{camera}$$
+4. **Multiply by $R_{desired}$:** its columns are $(1, 0, 0)$, $(0, 0, 1)$ and $(0, -1, 0)$, so the product takes column 1 of $R_{drone}^T$, then column 3, then column 2 with its sign changed:
 
-   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$$
+   **Row 1:** $0.9848$, $\ 0.0594$, $\ -0.1632$
 
-   **Key fact:** for rotation matrices, the inverse equals the transpose.
-   $$R_{drone}^{-1} = R_{drone}^T$$
+   **Row 2:** $-0.1736$, $\ 0.3368$, $\ -0.9254$
 
-3. **Calculate the drone's inverse (transpose):**
+   **Row 3:** $0$, $\ 0.9397$, $\ 0.3420$
 
-   **Transpose of $R_{drone}$ from Step 1 (swap rows and columns):**
-   $$R_{drone}^{-1} = R_{drone}^T = \begin{bmatrix} 0.9397 & 0 & -0.3420 \\ 0.0594 & 0.9848 & 0.1631 \\ 0.3368 & -0.1736 & 0.9254 \end{bmatrix}$$ ✅
-
-4. **Calculate gimbal compensation matrix:**
-
-   $$R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$$
-
-   $$= \begin{bmatrix} 0.9397 & 0 & -0.3420 \\ 0.0594 & 0.9848 & 0.1631 \\ 0.3368 & -0.1736 & 0.9254 \end{bmatrix} \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$$
-
-   **Matrix multiplication (showing all 9 elements):**
-
-   **Row 1:**
-   - $(1,1)$: $0.9397(1) + 0(0) + (-0.3420)(0) = 0.9397$
-   - $(1,2)$: $0.9397(0) + 0(0) + (-0.3420)(1) = -0.3420$
-   - $(1,3)$: $0.9397(0) + 0(-1) + (-0.3420)(0) = 0$
-
-   **Row 2:**
-   - $(2,1)$: $0.0594(1) + 0.9848(0) + 0.1631(0) = 0.0594$
-   - $(2,2)$: $0.0594(0) + 0.9848(0) + 0.1631(1) = 0.1631$
-   - $(2,3)$: $0.0594(0) + 0.9848(-1) + 0.1631(0) = -0.9848$
-
-   **Row 3:**
-
-   - $(3,1)$: $0.3368(1) + (-0.1736)(0) + 0.9254(0) = 0.3368$
-   - $(3,2)$: $0.3368(0) + (-0.1736)(0) + 0.9254(1) = 0.9254$
-   - $(3,3)$: $0.3368(0) + (-0.1736)(-1) + 0.9254(0) = 0.1736$
-
-   **Result:**
-   $$R_{gimbal} = \begin{bmatrix} 0.9397 & -0.3420 & 0 \\ 0.0594 & 0.1631 & -0.9848 \\ 0.3368 & 0.9254 & 0.1736 \end{bmatrix}$$ ✅
-
-5. **What does this mean?**
-
-   This matrix tells the gimbal: "To cancel out the drone's tilt and point the camera straight down, you need to rotate in the opposite direction of the drone's tilt."
+   $$R_{gimbal} = \begin{bmatrix} 0.9848 & 0.0594 & -0.1632 \\ -0.1736 & 0.3368 & -0.9254 \\ 0 & 0.9397 & 0.3420 \end{bmatrix}$$ ✅
 
 </Steps>
 
 </details>
 
-### Step 4: Extract Gimbal Euler Angles (Roll and Pitch)
+### Step 4: Extract the Gimbal Angles (Roll and Pitch)
 
 <details>
-<summary>**Click to reveal Euler angle extraction**</summary>
+<summary>**Click to reveal gimbal angle extraction**</summary>
 
 <Steps>
 
-1. **Why extract Euler angles?**
+1. **Why extract angles?**
 
-   The gimbal motors take angle commands (roll by so many degrees, pitch by so many degrees), not a $3 \times 3$ matrix. So the roll and pitch angles must be read back from the matrix, the reverse of Step 1.
+   The motors take angle commands, not a $3 \times 3$ matrix. So the two angles must be read back from $R_{gimbal}$, the reverse of Step 1.
 
-2. **Euler angle extraction formulas:**
+2. **What the gimbal sequence looks like as a matrix:**
 
-   Given rotation matrix $R = \begin{bmatrix} r_{11} & r_{12} & r_{13} \\ r_{21} & r_{22} & r_{23} \\ r_{31} & r_{32} & r_{33} \end{bmatrix}$:
+   $$R_z(\phi_g) R_x(\theta_g) = \begin{bmatrix} \cos\phi_g & -\sin\phi_g\cos\theta_g & \sin\phi_g\sin\theta_g \\ \sin\phi_g & \cos\phi_g\cos\theta_g & -\cos\phi_g\sin\theta_g \\ 0 & \sin\theta_g & \cos\theta_g \end{bmatrix}$$
 
-   - **Pitch ($\theta$):** $\theta = \arcsin(-r_{31})$
-   - **Roll ($\phi$):** $\phi = \arctan2(r_{32}, r_{33})$
+   Two motors give only two angles, so $r_{31}$ must be $0$. In $R_{gimbal}$ it is $0$: the two motors are enough, because a camera that looks straight down does not care which way the drone faces. ✅
 
-   From the gimbal matrix of Step 3, $r_{31} = 0.3368$.
+3. **Pitch from row 3:**
 
-3. **Calculate pitch:**
+   $$\theta_g = \arctan2(r_{32}, r_{33}) = \arctan2(0.9397,\ 0.3420) = 70.0^\circ$$ ✅
 
-   $$\theta_{pitch} = \arcsin(-r_{31}) = \arcsin(-0.3368)$$
+4. **Roll from column 1:**
 
-   $$= -19.68^\circ \approx -20^\circ$$ ✅
+   $$\phi_g = \arctan2(r_{21}, r_{11}) = \arctan2(-0.1736,\ 0.9848) = -10.0^\circ$$ ✅
 
-   The gimbal pitches down by about $20^\circ$ against the $20^\circ$ pitch up of the drone.
+5. **Do the numbers make sense?**
 
-4. **Why Euler angle extraction is tricky here:**
-
-   The matrix is the complete compensation. The roll and pitch commands that produce it depend on the rotation sequence of the gimbal hardware, so one formula does not serve every gimbal. As a rough check, the gimbal should turn against the drone:
-   - Drone rolled $10^\circ$ right, so the gimbal should roll about $10^\circ$ left
-   - Drone pitched $20^\circ$ up, so the gimbal should pitch about $20^\circ$ down
-
-5. **Better approach: Direct verification**
-
-   Instead of extracting more angles, verify directly that the camera points down after compensation (Step 5).
-
+   - The drone rolled $+10^\circ$, and the gimbal rolls $-10^\circ$ against it
+   - Looking down from level needs $90^\circ$ of pitch. The nose is already $20^\circ$ down, so the gimbal adds $90^\circ - 20^\circ = 70^\circ$ ✅
 
 </Steps>
 
@@ -837,43 +737,27 @@ A drone tilts in the wind, and a camera fixed to its body would film the horizon
 
 <Steps>
 
-1. **The test: Does the final camera point straight down?**
+1. **The test:** the camera Z-axis in the world is $R_{drone}$ times the third column of $R_{gimbal}$, $(-0.1632, -0.9254, 0.3420)$. It should be $(0, -1, 0)$.
 
-   We need to verify: $R_{camera} = R_{drone} \cdot R_{gimbal} = R_{desired}$. It is enough to find where the camera Z-axis (the optical axis) points. It should be $(0, -1, 0)$.
+2. **Multiply:**
 
+   **X:** $0.9848(-0.1632) + (-0.1736)(-0.9254) + 0(0.3420) = -0.1607 + 0.1606 + 0 = -0.0001 \approx 0$ ✅ (the $0.0001$ comes from rounding to four places)
 
-2. **Calculate final camera orientation:**
+   **Y:** $0.1632(-0.1632) + 0.9254(-0.9254) + (-0.3420)(0.3420) = -0.0266 - 0.8564 - 0.1170 = -1.0000$ ✅
 
-   $$R_{camera} = R_{drone} \cdot R_{gimbal}$$
+   **Z:** $0.0594(-0.1632) + 0.3368(-0.9254) + 0.9397(0.3420) = -0.0097 - 0.3117 + 0.3214 = 0.0000$ ✅
 
-   $$= \begin{bmatrix} 0.9397 & 0.0594 & 0.3368 \\ 0 & 0.9848 & -0.1736 \\ -0.3420 & 0.1631 & 0.9254 \end{bmatrix} \begin{bmatrix} 0.9397 & -0.3420 & 0 \\ 0.0594 & 0.1631 & -0.9848 \\ 0.3368 & 0.9254 & 0.1736 \end{bmatrix}$$
-
-   **We only need to check where the camera Z-axis points (third column of result):**
-
-   Camera Z-axis = $R_{camera} \cdot \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$ = (third column of $R_{camera}$)
-
-   **Element $(1,3)$:** $0.9397(0) + 0.0594(-0.9848) + 0.3368(0.1736)$
-   $$= 0 - 0.0585 + 0.0585 = 0.0000 \approx 0$$ ✅
-
-   **Element $(2,3)$:** $0(0) + 0.9848(-0.9848) + (-0.1736)(0.1736)$
-   $$= 0 - 0.9698 - 0.0301 = -1.0000 \approx -1$$ ✅
-
-   **Element $(3,3)$:** $-0.3420(0) + 0.1631(-0.9848) + 0.9254(0.1736)$
-   $$= 0 - 0.1607 + 0.1607 = 0.0000 \approx 0$$ ✅
-
-   **Result:** Camera Z-axis points to $(0, -1, 0)$ = straight down. The drone is tilted (roll = $10^\circ$, pitch = $20^\circ$), the gimbal makes the opposite turn, and the camera points at the ground. ✅
-
+   **Result:** the camera Z-axis is $(0, -1, 0)$, straight down. The drone is tilted, the gimbal turns against the tilt, and the camera points at the ground. ✅
 
 </Steps>
 
 </details>
 
 :::note[Engineering Insight]
-**The motor angles depend on the hardware.** The matrix $R_{gimbal} = R_{drone}^{-1} \cdot R_{desired}$ is the complete answer. The roll and pitch commands that produce it depend on the order of the motor axes in the gimbal.
+**The motor angles depend on how the gimbal is built.** The matrix $R_{gimbal} = R_{drone}^T \cdot R_{desired}$ is the complete answer for any gimbal. The angles read from it depend on the order of the motor axes: a gimbal that pitches first and rolls second needs other angles for the same matrix.
 
 **In practice:** a drone gimbal repeats this calculation 200 to 400 times each second on a microcontroller. The work is one transpose and one matrix product (27 multiplications), and it takes less than 1 ms on a modern ARM processor.
 :::
-
 
 ## Engineering problems
 
@@ -1063,7 +947,8 @@ A mobile robot climbs a ramp, and its camera must stay level and look $30^\circ$
 - ZYX Euler angles build $R = R_z(\gamma) R_y(\beta) R_x(\alpha)$, with each turn about an axis of the moving frame.
 - To read them from a matrix: $\beta = \arcsin(-r_{31})$, $\alpha = \arctan2(r_{32}, r_{33})$, $\gamma = \arctan2(r_{21}, r_{11})$.
 - ZYX Euler angles have gimbal lock when the middle angle $\beta = \pm 90^\circ$. Near that pose a small motion changes the angles by a large amount.
-- A compensating turn is the transpose of the disturbance times the wanted orientation: $R_{gimbal} = R_{drone}^T \cdot R_{desired}$.
+- Where the lock falls depends on the choice of tool frame. For the pipe weld, a tool X-axis along the pipe turns the whole path into one smooth angle, $R_{tool} = R_x(\theta - 90^\circ)$.
+- A compensating turn is the transpose of the disturbance times the wanted orientation: $R_{gimbal} = R_{drone}^T \cdot R_{desired}$. For the tilted drone it gives a gimbal roll of $-10^\circ$ and pitch of $70^\circ$.
 
 **Back:** [3D Rotation Matrices and Frames](/education/spatial-mechanics/spatial-rotations-transformations/) derives the matrices used here.
 
