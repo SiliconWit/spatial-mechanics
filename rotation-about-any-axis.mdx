@@ -298,6 +298,14 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 	![A satellite in orbit around the Earth with its solar panel turned toward the sun](https://cdn.siliconwit.com/education/spatial-mechanics/satellite-attitude-control-for-solar-tracking.png)
   </TailwindWrapper>
 </div>
+**Given** (everything the four steps use):
+
+- **Spacecraft body frame:** X = velocity direction, Y = radial (toward Earth), Z = orbit normal
+- **Solar panel normal (current):** along the +Z body axis, $[0, 0, 1]$
+- **Sun direction (in body frame, measured):** $[0.6, 0, 0.8]$, a unit vector
+- **Solar panel:** area $2.5\ \text{m}^2$, efficiency 30%; solar constant (sunlight power above the atmosphere) $1367\ \text{W/m}^2$
+- **Power law:** the panel power is its maximum times the cosine of the angle between the panel normal and the sun direction
+
 **What we need to calculate:**
 1. **Sun vector** in spacecraft body frame
 2. **Rotation axis** (perpendicular to current and desired panel orientations)
@@ -308,17 +316,7 @@ A satellite must turn its solar panel to face the sun. It turns itself with reac
 **Key Question:** How do we use arbitrary axis rotation to reorient the spacecraft solar panels toward the sun?
 :::
 
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Spacecraft body frame:** X = velocity direction, Y = radial (toward Earth), Z = orbit normal
-- **Solar panel normal (current):** Along +Z body axis = $[0, 0, 1]$
-- **Sun direction (in body frame):** $[0.6, 0, 0.8]$ (normalized)
-- **Solar panel area:** $2.5\ \text{m}^2$, efficiency 30%
-- **Task:** Find rotation matrix $R$ that aligns panel normal with sun direction
-
-
 **Why the Rodrigues formula:** the method does not need to know in advance about which axis the turn is. It finds the axis from the two directions, and it works in the same way for every pair of directions.
-</Card>
 
 ### Step 1: Identify Current and Desired Panel Orientations
 

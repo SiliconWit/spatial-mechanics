@@ -161,6 +161,15 @@ A welding robot must weld all the way around a horizontal pipe. This is called o
 	![A welding torch at work on the round joint of a steel pipe](https://cdn.siliconwit.com/education/spatial-mechanics/robotic-pipe-welding.png)
   </TailwindWrapper>
 </div>
+
+**Given** (everything the four steps use):
+
+- **Pipe:** radius $R = 100$ mm, horizontal, its centreline along the X-axis, $\hat{p} = (1, 0, 0)$. The cross-section lies in the YZ-plane
+- **Axes:** right-handed; Y points up. Seen from the left end of the pipe (looking along +X), +Z is to the right
+- **Waypoint angle $\theta$:** $0^\circ$ at the top of the pipe, where the outward normal is +Y, growing clockwise in that end view, so $\theta = 90^\circ$ is on the +Z side. Waypoints at $\theta = 0^\circ$, $90^\circ$, $180^\circ$, $270^\circ$
+- **Tool frame:** torch Z-axis along the outward surface normal; torch X-axis along the welding direction, the tangent in the direction of growing $\theta$; torch Y-axis $= \mathbf{z}_{tool} \times \mathbf{x}_{tool}$. $R_{tool}$ has these three axes as its columns
+- **Controller angles:** ZYX, $R = R_z(\gamma)\,R_y(\beta)\,R_x(\alpha)$ with roll $\gamma$, yaw $\beta$, pitch $\alpha$. At gimbal lock ($|r_{31}| = 1$) the controller sets $\gamma = 0$
+
 **What we need to calculate:**
 1. **Surface normal vectors** at 4 waypoints around pipe circumference $(0^\circ, 90^\circ, 180^\circ, 270^\circ)$
 2. **Tool orientation matrices** ensuring torch perpendicularity to surface
@@ -170,20 +179,11 @@ A welding robot must weld all the way around a horizontal pipe. This is called o
 **Key Question:** How do we systematically calculate 3D rotation matrices to maintain torch perpendicularity at different positions around a cylindrical surface?
 :::
 
-<Card title="Equivalent System Model" icon="document">
 <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
   <TailwindWrapper>
 	![3D plot of the pipe along the X axis with the tool frame of the torch drawn at the waypoints 0, 90, 180 and 270 degrees](https://cdn.siliconwit.com/education/spatial-mechanics/orbital_welding_tool_frames.svg)
   </TailwindWrapper>
 </div>
-**Given:**
-- **Pipe parameters:** Radius $R = 100\ \text{mm}$, horizontal pipe aligned with X-axis
-- **Pipe centerline direction:** $\hat{p} = (1, 0, 0)$ (along X-axis)
-- **Starting point:** $\theta = 0^\circ$ at top of pipe (normal pointing in +Y direction, upward)
-- **Torch requirements:** Torch Z-axis must align with surface normal (pointing radially outward from pipe)
-- **Waypoints:** 4 cardinal points ($\theta = 0^\circ$, $90^\circ$, $180^\circ$, $270^\circ$)
-- **Coordinate system:** YZ-plane is perpendicular to pipe axis
-</Card>
 
 
 The pipe, seen from its left end. The +X axis goes into the page, and the angle $\theta$ grows clockwise from the top.
@@ -579,6 +579,15 @@ A drone tilts in the wind and leans forward to fly, and a camera fixed to its bo
 	![A camera gimbal for a drone, with its motors on separate axes](https://cdn.siliconwit.com/education/spatial-mechanics/wiris-drone-camera-gimbal.webp)
   </TailwindWrapper>
 </div>
+
+**Given** (everything the five steps use):
+
+- **Coordinate system:** the course convention. X = right, Y = up, Z = forward
+- **Drone attitude:** roll $\phi = 10^\circ$ about Z, pitch $\theta = 20^\circ$ about X, yaw $\psi = 0^\circ$. The drone turns by yaw about Y, then pitch about its new X, then roll about its final Z (turns about the moving axes)
+- **Signs:** a positive turn about Z lifts the right side (the drone banks to the left). A positive turn about X takes the forward axis down (nose down)
+- **Camera:** looks along its own Z-axis. With both motors at $0^\circ$ it looks forward along the drone's Z-axis. When it looks down, its X-axis must stay level and to the right, so that the picture is not turned
+- **Gimbal:** $R_{gimbal} = R_z(\phi_g) \cdot R_x(\theta_g)$: roll $\phi_g$ by the outer motor, then pitch $\theta_g$ by the inner motor. The camera orientation in the world is $R_{drone} \cdot R_{gimbal}$
+
 **What we need to calculate:**
 1. **Drone orientation matrix** from its Euler angles (roll and pitch; yaw is zero)
 2. **Desired camera orientation** (pointing straight down, the -Y direction)
@@ -588,15 +597,6 @@ A drone tilts in the wind and leans forward to fly, and a camera fixed to its bo
 
 **Key Question:** How does the inverse of a rotation matrix give the motor angles that cancel the motion of the drone?
 :::
-
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Coordinate system:** the course convention. X = right, Y = up, Z = forward
-- **Drone attitude:** roll $\phi = 10^\circ$ about Z, pitch $\theta = 20^\circ$ about X, yaw $\psi = 0^\circ$
-- **Signs:** a positive turn about Z lifts the right side (the drone banks to the left). A positive turn about X takes the forward axis down (nose down)
-- **Camera:** looks along its own Z-axis. With both motors at $0^\circ$ it looks forward along the drone's Z-axis
-- **Gimbal:** $R_{gimbal} = R_z(\phi_g) \cdot R_x(\theta_g)$: roll $\phi_g$ by the outer motor, then pitch $\theta_g$ by the inner motor
-</Card>
 
 ### Step 1: Drone Orientation Matrix from Euler Angles
 

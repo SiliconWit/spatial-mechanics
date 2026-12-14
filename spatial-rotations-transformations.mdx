@@ -296,6 +296,34 @@ A camera above a manufacturing cell finds each workpiece, and a robot must pick 
 	![A six-joint collaborative robot arm of the kind used with an overhead camera](https://cdn.siliconwit.com/education/spatial-mechanics/6-axis-industrial-collaborative-robotic-arm.png)
   </TailwindWrapper>
 </div>
+
+**Given** (everything the four steps use):
+
+Read $H_{workpiece}^{camera}$ as "the workpiece frame, written in camera coordinates". The left three columns are the turn and the last column is the position.
+
+**$H_1$** = Workpiece position relative to camera:
+$$
+H_1 = H_{workpiece}^{camera} = \begin{bmatrix}
+0 & 1 & 0 & 3\\
+1 & 0 & 0 & 5\\
+0 & 0 & -1 & 4\\
+0 & 0 & 0 & 1
+\end{bmatrix}
+$$
+
+**$H_2$** = Robot base position relative to camera:
+$$
+H_2 = H_{robot}^{camera} = \begin{bmatrix}
+1 & 0 & 0 & -5\\
+0 & -1 & 0 & 10\\
+0 & 0 & -1 & 8\\
+0 & 0 & 0 & 1
+\end{bmatrix}
+$$
+
+- **Camera change (Step 3):** the camera is then turned by $45^\circ$ about its own Y-axis. The workpiece and the robot do not move
+- **Point test (Step 4):** a point $P(3, 1, 2)$ fixed in a mobile frame; the frame turns $180^\circ$ about Z, then shifts by $(0, 2, 1)$ along the fixed axes
+
 **What we need to calculate:**
 1. **Inverse transformation** of camera-to-robot base relationship
 2. **Workpiece position** in robot base coordinates using transformation composition
@@ -321,29 +349,6 @@ The camera sees two things: the workpiece ($H_1$) and the robot base ($H_2$). Th
 ```
 
 
-<Card title="Equivalent System Model" icon="document">
-**Given transformation matrices.** Read $H_{workpiece}^{camera}$ as "the workpiece frame, written in camera coordinates". The left three columns are the turn and the last column is the position.
-
-**$H_1$** = Workpiece position relative to camera:
-$$
-H_1 = H_{workpiece}^{camera} = \begin{bmatrix}
-0 & 1 & 0 & 3\\
-1 & 0 & 0 & 5\\
-0 & 0 & -1 & 4\\
-0 & 0 & 0 & 1
-\end{bmatrix}
-$$
-
-**$H_2$** = Robot base position relative to camera:
-$$
-H_2 = H_{robot}^{camera} = \begin{bmatrix}
-1 & 0 & 0 & -5\\
-0 & -1 & 0 & 10\\
-0 & 0 & -1 & 8\\
-0 & 0 & 0 & 1
-\end{bmatrix}
-$$
-</Card>
 
 ### Step 1: Calculate Inverse Transformation H₂⁻¹
 
@@ -587,6 +592,15 @@ A robot arm with three joints must carry a sensor to a new pose: three turns abo
 	![An industrial articulated robot arm carrying a wide gripper](https://cdn.siliconwit.com/education/spatial-mechanics/articulated-robot-arm-604-skilled-group.png)
   </TailwindWrapper>
 </div>
+
+**Given** (everything the five steps use):
+
+1. **Initial rotation:** $45^\circ$ about the fixed Z-axis
+2. **Second rotation:** $60^\circ$ about the fixed Y-axis
+3. **Third rotation:** $30^\circ$ about the fixed X-axis
+4. **Translation:** $(2, 3, 1)$ units along the fixed axes, after the three turns
+5. **Sensor point:** $P(1, 1, 0)$ to be transformed
+
 **What we need to calculate:**
 1. **Individual rotation matrices** for each axis (Z, Y, X) with verification
 2. **Composite rotation matrix** from sequential multiplication
@@ -596,16 +610,6 @@ A robot arm with three joints must carry a sensor to a new pose: three turns abo
 
 **Key Question:** How do we systematically compose multiple rotations and verify the mathematical properties of transformation matrices?
 :::
-
-<Card title="Equivalent System Model" icon="document">
-**Given transformation sequence:**
-
-1. **Initial rotation:** $45^\circ$ about fixed Z-axis
-2. **Second rotation:** $60^\circ$ about fixed Y-axis
-3. **Third rotation:** $30^\circ$ about fixed X-axis
-4. **Translation:** $(2, 3, 1)$ units along the fixed axes, after the three turns
-5. **Sensor point:** $P(1, 1, 0)$ to be transformed
-</Card>
 
 ### Step 1: Derive Individual Rotation Matrices
 

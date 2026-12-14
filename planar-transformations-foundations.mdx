@@ -154,6 +154,15 @@ A SCARA robot must pick a surface mount device (SMD), a small electronic compone
 - **Configuration:** SCARA robot with 2 rotary joints in the plane, a vertical slide and a wrist that turns the tool
 - **Task:** Move a component from the tray to the PCB and turn it on the way
 
+**Given** (everything the three steps use):
+
+- **Robot links:** $L_1 = 350$ mm, $L_2 = 250$ mm
+- **Angles,** all positive counterclockwise seen from above: $\theta_1$ of link 1 from the $x$ axis, $\theta_2$ of link 2 from the line of link 1, and the wrist angle $\phi_{wrist}$ of the tool from the line of link 2. Elbow-up means $\theta_2 > 0$
+- **Component tray (pick):** $(450, 200)$ mm, component at $30^\circ$ from the $x$ axis
+- **PCB (place):** $(-200, 300)$ mm, board reference direction at $-45^\circ$. Place with the elbow-up arm
+- **Required component rotation:** $75^\circ$ during transfer, measured from its direction in the tray
+- **Placement accuracy:** $\pm 0.05$ mm position, $\pm 0.1^\circ$ orientation
+
 **What we need to calculate:**
 1. **Forward kinematics:** from the joint angles to the position of the tool
 2. **Inverse kinematics:** from a wanted position to the joint angles, in the elbow-up and elbow-down configurations
@@ -177,15 +186,6 @@ Seen from above, the arm is two links in a plane. The end-effector is the tool a
           ╱   theta1: from the x axis
     base o-------------------------> x
 ```
-
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Robot parameters:** $L_1 = 350\ \text{mm}$, $L_2 = 250\ \text{mm}$
-- **Component tray position:** $(450, 200)\ \text{mm}$, orientation $30^\circ$
-- **PCB position:** $(-200, 300)\ \text{mm}$, orientation $-45^\circ$
-- **Required component rotation:** $75^\circ$ during transfer
-- **Placement accuracy:** $\pm 0.05\ \text{mm}$ position, $\pm 0.1^\circ$ orientation
-</Card>
 
 ### Step 1: Forward Kinematics, Complex Number Approach
 
@@ -355,6 +355,15 @@ A CNC router must cut an elliptical pocket in a composite panel. The ellipse is 
 - **Configuration:** 3-axis CNC router with an end mill of 12 mm diameter
 - **Task:** Calculate the waypoints (the points that the cutter centre must pass) for the G-code, the program of the machine
 
+**Given** (everything the four steps use):
+
+- **Ellipse:** semi-major axis $a = 80$ mm along $x$ and semi-minor axis $b = 50$ mm along $y$ before the turn; the parameter $t$ runs counterclockwise from $t = 0$ at the $+x$ end of the major axis
+- **Placement:** turned by $\alpha = 25^\circ$ counterclockwise about its own centre, then centred at $(150, 100)$ mm
+- **Tool:** end mill of diameter $d = 12$ mm (radius $r = 6$ mm), cutting a pocket, so the cutter centre runs inside the wall
+- **Waypoints:** 16, every $22.5^\circ$ of $t$, starting at $t = 0$
+- **Entry spiral:** Archimedean, 2 counterclockwise revolutions, 6 mm pitch (half the tool diameter), from a plunge point 12 mm inside the tool path start, on the major axis, opening outward to that start; spiral waypoints every $90^\circ$
+- **Tolerance:** $\pm 0.02$ mm position accuracy
+
 **What we need to calculate:**
 
 1. **The ellipse** as a complex number that depends on one parameter
@@ -378,17 +387,6 @@ The tool offset is the one new idea. At every point of the wall, the cutter cent
  - - - - - - - - - - - - - - - - - - - - tool path
  inside the pocket (material that is removed)
 ```
-
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Ellipse parameters:** $a = 80\ \text{mm}$ (semi-major axis), $b = 50\ \text{mm}$ (semi-minor axis)
-- **Center position:** $(150, 100)\ \text{mm}$
-- **Rotation angle:** $\alpha = 25^\circ$ (counterclockwise)
-- **Tool diameter:** $d = 12\ \text{mm}$ (radius $r = 6\ \text{mm}$)
-- **Entry spiral:** 2 revolutions, 6 mm pitch (half the tool diameter), starting at a plunge point 12 mm inside the tool path start and opening outward to it
-- **Number of waypoints:** 16 (every $22.5^\circ$)
-- **Tolerance:** $\pm 0.02\ \text{mm}$ position accuracy
-</Card>
 
 ### Step 1: Parametric Ellipse in Complex Form
 
@@ -636,6 +634,16 @@ A mobile robot must drive from a start to a goal. A round obstacle stands in the
 - **Configuration:** Differential drive mobile robot. Its two wheels are driven separately, so it steers by wheel speed and can turn on the spot
 - **Task:** Calculate a path that does not touch the obstacle, with complex numbers
 
+**Given** (everything the four steps use):
+
+- **Starting pose:** $(x_0, y_0, \theta_0) = (0, 0, 0^\circ)$. A pose is a position in m and a heading, the direction in which the robot faces, measured counterclockwise from the $x$ axis
+- **Goal pose:** $(x_g, y_g, \theta_g) = (8, 6, 45^\circ)$, positions in m
+- **Obstacle:** circle centred at $(4, 2)$ m with radius $r_{obs} = 1.5$ m
+- **Safety clearance:** 0.5 m minimum distance from the obstacle to the side of the robot
+- **Robot dimensions:** wheelbase $L = 0.6$ m, width $W = 0.5$ m
+- **Arc radius:** the path goes round the obstacle on an arc of radius $R = 2.5$ m centred on the obstacle, which leaves room for tracking error
+- **Waypoint spacing:** 0.5 m along the path
+
 **What we need to calculate:**
 1. **Guard circle** around the obstacle that the robot centre must not enter
 2. **Tangent points** where the straight lines meet the arc
@@ -660,16 +668,6 @@ The sketch shows the plan. It is not to scale, and the round obstacle is drawn a
        ╱
     S o  (0, 0)     the path stays 2.5 m from the centre
 ```
-
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Starting pose:** $(x_0, y_0, \theta_0) = (0, 0, 0^\circ)$. A pose is a position in m and a heading, the direction in which the robot faces
-- **Goal pose:** $(x_g, y_g, \theta_g) = (8, 6, 45^\circ)$ meters
-- **Obstacle:** Circle centered at $(4, 2)$ m with radius $r_{obs} = 1.5$ m
-- **Safety clearance:** 0.5 m minimum distance from obstacle
-- **Robot dimensions:** Wheelbase $L = 0.6\ \text{m}$, width $W = 0.5\ \text{m}$
-- **Waypoint spacing:** 0.5 m along path
-</Card>
 
 ### Step 1: Path Strategy, Three-Segment Arc Trajectory
 

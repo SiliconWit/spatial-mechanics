@@ -290,6 +290,15 @@ A welding cell for car frames has three machines. A 6-axis robot welds. A SCARA 
 - **Configuration:** Two industrial robots and one workpiece positioner
 - **Task:** Find the number of motors and the mobility of the cell
 
+**Given** (everything the four steps use):
+
+- **Robot 1 (6-axis welder):** 6R, six revolute joints in series
+- **Robot 2 (SCARA):** 3R + 1P, three revolute joints and one prismatic joint, all axes vertical
+- **Workpiece positioner:** 2U, two universal joints in series
+- **Constraints removed** by each joint in space: revolute 5, prismatic 5, universal 4. Each joint is driven by its own motor for every freedom it leaves
+- **Task requirement:** the welding torch needs all 6 DoF
+- **Closure:** when Robot 1 grips the workpiece on the positioner, the grip is rigid
+
 **What we need to calculate:**
 1. **DoF of each machine** with Grübler's equation
 2. **Total number of motors** for the cell
@@ -310,14 +319,6 @@ The floor is the ground link of all three machines. When Robot 1 grips the workp
 
  Robot 2 (SCARA, 3R + 1P) works beside them, alone.
 ```
-
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Robot 1 (6-Axis Welder):** 6R, which means 6 revolute joints in series
-- **Robot 2 (SCARA):** 3R + 1P, three revolute joints and one prismatic joint
-- **Workpiece Positioner:** 2U, two universal joints
-- **Task requirement:** The welding torch needs all 6 DoF
-</Card>
 
 ### Step 1: Calculate Robot 1 DoF (6R Configuration)
 
@@ -506,6 +507,22 @@ In laparoscopic (keyhole) surgery the instrument enters the body through a troca
 :::note[System Problem Statement]
 - **Configuration:** A surgical tool that passes through a fixed trocar port
 - **Task:** Choose the joints that give the jaws all six motions in a narrow space
+
+**Given** (everything the four steps use):
+
+- **Trocar port:** 10 mm diameter, a fixed point that the shaft must pass through
+- **Required workspace:** a sphere of 150 mm diameter inside the patient, reached with an insertion depth of 0 to 200 mm and wrist turns of $\pm 90^\circ$ pitch and $\pm 90^\circ$ yaw
+- **Force requirement:** 20 N grip force, 5 N for fine work
+- **Design alternatives** (P = prismatic, R = revolute, U = universal, S = spherical). In Options A and C the instrument holder outside the patient adds the 2 pivot turns about the port, each with its own motor; in Option B the 2R are those pivot turns:
+
+  | Option | Joints | Outer diameter | Fraction of force that passes the wrist, $\eta$ |
+  |--------|--------|----------------|------|
+  | A | spherical wrist (1S) + shaft rotation (1R) + insertion (1P) | 8 mm | 0.70 |
+  | B | universal wrist (1U) + 2 revolute (2R) + insertion (1P) | 9 mm | 0.85 |
+  | C | three revolute wrist (3R) + shaft rotation (1R) + insertion (1P) | 10 mm | 0.90 |
+
+- **Constraints removed** by each joint in space: P and R 5, U 4, S 3
+- **Cable drive** to the wrist: force ratio 3:1
 <div style="text-align: center;">
   <img 
     src="https://cdn.siliconwit.com/education/spatial-mechanics/laparoscopic-surgical-device-with-modular-end-tools.webp"
@@ -540,17 +557,6 @@ The port is a fixed point that the shaft must always pass through. It is called 
             ^            |            v
                      body wall
 ```
-
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Trocar port diameter:** 10 mm (the fixed point of the shaft)
-- **Required workspace:** a sphere of 150 mm diameter inside the patient
-- **Force requirement:** 20 N grip force, 5 N for fine work
-- **Design alternatives** (P = prismatic, R = revolute, U = universal, S = spherical):
-  - **Option A:** Spherical wrist (1S) + shaft rotation (1R) + insertion (1P)
-  - **Option B:** Universal wrist (1U) + 2 revolute (2R) + insertion (1P)
-  - **Option C:** Three revolute wrist (3R) + shaft rotation (1R) + insertion (1P)
-</Card>
 
 ### Step 1: Analyze Option A, Spherical Wrist Configuration
 
@@ -783,6 +789,16 @@ A gripper for tomato harvesting must hold fruit from 40 mm to 120 mm in diameter
 </div>
 The picture differs from the gripper analysed below. In the picture each finger is one curved piece, and a suction nozzle sits in the middle. In this application each finger has three segments, and one tendon closes it.
 
+**Given** (everything the three steps use):
+
+- **Each finger:** 3 phalanges joined by revolute joints: proximal $L_1 = 40$ mm, medial $L_2 = 30$ mm, distal $L_3 = 25$ mm. One tendon runs past all three joints to the tip
+- **Actuation:** 1 motor of $0.5\ \text{N}\cdot\text{m}$ on a tendon drum of radius 0.02 m, then a pulley set of ratio 4:1 and a differential that shares the pull equally between the 4 fingers
+- **Finger lever:** the force at the fingertip is the tendon force of that finger divided by 5. A contact on the distal fingertip is 1.5 times farther from the joints than a contact on the proximal phalange
+- **Finger span:** 120 mm diameter fully open, 35 mm fully closed
+- **Fruit size range:** 40 to 120 mm diameter
+- **Force requirement:** 2 to 5 N per finger, enough to hold and not enough to bruise
+- **Constraints removed** by a revolute joint in space: 5
+
 **What we need to calculate:**
 1. **DoF** with and without the coupling
 2. **Number of motors**
@@ -801,15 +817,6 @@ Each finger is a chain of three segments, called phalanges as in a human finger.
   ||<===================================+
   motor pulls the tendon        fixed at the tip
 ```
-
-<Card title="Equivalent System Model" icon="document">
-**Given:**
-- **Each finger:** 3 phalanges (proximal, medial, distal) connected by revolute joints
-- **Actuation:** 1 motor that pulls all fingers through tendons and pulleys
-- **Fruit size range:** 40 to 120 mm diameter
-- **Force requirement:** 2 to 5 N per finger, enough to hold and not enough to bruise
-- **Coupling:** a differential, a set of pulleys that shares the pull of one motor between the fingers
-</Card>
 
 ### Step 1: Calculate Individual Finger DoF
 
