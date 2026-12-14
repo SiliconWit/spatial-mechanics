@@ -141,27 +141,23 @@ One of the two is the coupler spinning about its own length, which moves nothing
 :::note[Problem Statement]
 **Humanoid robot hand**
 
+**Given** (everything the four steps use):
+
+- **Fingers:** five, of human size. Each has a spherical knuckle (3 DOF) and two universal joints (2 DOF each), so $3 + 2 + 2 = 7$ DOF, and $5 \times 7 = 35$ joint freedoms for the hand. Tendons couple some of them; about 20 are driven independently.
+- **Knuckle joint limits,** with $R = R_z(\gamma)\,R_y(\beta)\,R_x(\alpha)$ and the joint $x$ axis along the first finger bone: sideways turn $\gamma = \pm 20^\circ$, bend $\beta = 0^\circ$ to $90^\circ$, twist about the bone $\alpha = \pm 10^\circ$.
+- **First finger bone (proximal phalanx):** $L_1 = 45$ mm.
+- **Reach:** a sphere of 150 mm around the centre of the palm.
+- **Grasp force:** 50 N in total, shared between the fingers. **Precision:** $\pm 0.1$ mm at the fingertip.
+- **Two grasps to test:** a pinch, finger 1 at $(30, 0, 0)$ mm pushing $(-10, 0, 0)$ N and finger 2 at $(-30, 0, 0)$ mm pushing $(10, 0, 0)$ N; and a hold of a 0.5 kg object by three fingers at $(30, 0, 0)$, $(-15, 26, 0)$ and $(-15, -26, 0)$ mm, with $g = 9.81\ \text{m/s}^2$.
+
 **What we need to determine:**
-1. **Pointing range** of the knuckle joint, as a solid angle
-2. **Force sharing** between the fingers, with the grasp matrix
+1. **Pointing range** of the knuckle joint, as a solid angle, and the area its bone end sweeps
+2. **Force sharing** between the fingers, with the grasp matrix, for the two grasps
 3. **Singular poses** of one finger and of the whole grasp
 4. **Design rules** for link lengths and joint ranges
 
 **Key Question:** How far can one finger point, and how do several fingers hold an object without losing control of it?
 :::
-
-<hr />
-
-**System Parameters:**
-- Five fingers of human size
-- **Each finger:** a spherical knuckle (3 DOF) and two universal joints (2 DOF each), so $3 + 2 + 2 = 7$ DOF
-- **Whole hand:** $5 \times 7 = 35$ joint freedoms. The tendons couple some of them, and about 20 are driven independently
-- Proximal phalanx (the first finger bone): $L_1 = 45$ mm
-- Required reach: a sphere of 150 mm around the centre of the palm
-- Grasp force: **`50 N`** in total, shared between the fingers
-- **`Precision requirement`**: $\pm 0.1\ \text{mm}$ at the fingertip
-
-<hr />
 
 ### Step 1: Spherical Joint Workspace Analysis
 

@@ -155,27 +155,24 @@ An exact test of two robot shapes against each other is slow. So the check works
 :::note[Problem Statement]
 **Four welding robots in a car body shop**
 
+**Given** (everything the four steps use):
+
+- **Cell:** 4 KUKA KR210 robots sharing a $3 \times 3$ m area, welding a car body frame 4.5 m long. Target: 90 s for all the welds on one frame.
+- **Control:** position control at 1 kHz (a 1 ms cycle), on a controller with 4 processor cores.
+- **Measured times for one robot, each cycle:** forward kinematics $8\ \mu\text{s}$, inverse kinematics $85\ \mu\text{s}$, Jacobian $45\ \mu\text{s}$.
+- **Arm lengths for the inverse kinematics check** (no sideways offset at the shoulder): shoulder height $d_1 = 675$ mm, upper arm $a_2 = 1150$ mm, forearm $d_4 = 1200$ mm; wrist centre at $(1500, 500, 1200)$ mm.
+- **Safety:** at least 150 mm between robots. Each moving part is wrapped in a bounding sphere of 400 mm radius. The controller looks 200 ms ahead, and the tool moves at up to 2 m/s.
+- **Precision:** $\pm 0.5$ mm weld position, $\pm 1^\circ$ tool orientation.
+- **Fault tolerance:** the cell continues with 1 robot out of service.
+
 **What we need to determine:**
-1. **Kinematics** of four 6-DOF robots inside one 1 ms cycle
-2. **Collision detection** between every pair of robots
+1. **Kinematics** of four 6-DOF robots inside one 1 ms cycle: the base and elbow angles for the wrist centre given, and the total time
+2. **Collision detection** between every pair of robots: when a pair needs a closer check, how many pairs, how far a tool moves in the look-ahead
 3. **Path planning** that keeps the robots apart and the cycle short
 4. **Control structure** that still works when one robot fails
 
 **Key Question:** Do all the calculations fit into one control cycle, and is the simulated result accurate enough to trust?
 :::
-
-<hr />
-
-**System Parameters:**
-- **4 KUKA KR210 robots** that share a $3 \times 3$ m working area
-- **Car body frame:** 4.5 m long
-- **Cycle time target:** 90 seconds for all welds on one frame
-- **Safety requirement:** at least 150 mm between robots
-- **Control system:** position control at 1 kHz
-- **Precision requirements:** **`±0.5 mm`** weld position, **`±1°`** tool orientation
-- **Fault tolerance:** the cell continues with 1 robot out of service
-
-<hr />
 
 ### Step 1: Real-Time Multi-Robot Kinematics Engine
 
