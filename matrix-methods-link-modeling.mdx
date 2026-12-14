@@ -165,33 +165,78 @@ $$\mathbf{p}_i = R\,\mathbf{P}_i + \mathbf{t}, \qquad L_i = |\mathbf{p}_i - \mat
 <InArticleAd />
 
 
-A machine that inspects silicon wafers must place each wafer to within one micrometre ($1\ \mu\text{m}$ is a thousandth of a millimetre). The first design below uses the simplest joint layout. Step 3 tests it, and it fails.
+A machine that inspects silicon wafers must place each wafer to within one micrometre ($1\ \mu\text{m}$ is a thousandth of a millimetre). The first design below uses the simplest joint layout. Step 3 tests whether its legs can really hold the wafer.
 
 :::note[Problem Statement]
 **Stewart platform for wafer positioning**
 
+**Given** (everything the four steps use):
+
+- **Base joints** $\mathbf{B}_1$ to $\mathbf{B}_6$: on a circle of radius $R_b = 200$ mm (400 mm diameter) in the base plane $z = 0$. $\mathbf{B}_1$ is on the $+x$ axis, and the others follow anticlockwise, seen from above, every $60^\circ$.
+- **Platform joints** $\mathbf{P}_1$ to $\mathbf{P}_6$: on a circle of radius $R_p = 100$ mm (200 mm diameter) in the platform plane, also $60^\circ$ apart. $\mathbf{P}_i$ sits $\psi = 30^\circ$ further round than $\mathbf{B}_i$. Leg $i$ joins $\mathbf{B}_i$ to $\mathbf{P}_i$.
+- **Home pose:** the platform centre is at $(0,\ 0,\ h_0)$ with $h_0 = 500$ mm, the platform parallel to the base, with no turn.
+- **Actuators:** each leg can be from **400 mm to 600 mm** long (200 mm stroke).
+- **Workspace:** $\pm 25$ mm of shift and $\pm 15^\circ$ of turn about the home pose. For Step 1, test the shift of $+25$ mm along $x$.
+- **Accuracy:** $\pm 1\,\mu\text{m}$ in position and $\pm 0.01^\circ$ in orientation, for 200 mm wafers. The program should find each leg length to $0.1\ \mu\text{m}$.
+- **Load and stiffness:** 5 kg (wafer and holder); more than $100\ \text{N}/\mu\text{m}$ in every direction.
+- **Calibration instrument:** a laser tracker that measures the pose of the platform.
+
+<figure class="not-content" style="margin:1.5rem 0;">
+  <svg viewBox="0 0 640 320" role="img" aria-labelledby="swStewartGiven swStewartGivend" style="width:100%;max-width:640px;height:auto;display:block;margin:0 auto;color:var(--sl-color-white);">
+    <title id="swStewartGiven">The given joint layout, seen from above</title>
+    <desc id="swStewartGivend">Top view. Six base joints on a circle of radius 200 mm, B1 on the positive x axis, numbered anticlockwise every 60 degrees. Six platform joints on a circle of radius 100 mm, each 30 degrees further round than its base joint. Each leg joins Bi to Pi.</desc>
+    <defs><marker id="swArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <circle cx="200" cy="160" r="124.0" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>
+    <circle cx="200" cy="160" r="62.0" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>
+    <line x1="324.0" y1="160.0" x2="253.7" y2="129.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="262.0" y1="52.6" x2="200.0" y2="98.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="138.0" y1="52.6" x2="146.3" y2="129.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="76.0" y1="160.0" x2="146.3" y2="191.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="138.0" y1="267.4" x2="200.0" y2="222.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="262.0" y1="267.4" x2="253.7" y2="191.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <circle cx="324.0" cy="160.0" r="6" fill="currentColor"/>
+    <circle cx="262.0" cy="52.6" r="6" fill="currentColor"/>
+    <circle cx="138.0" cy="52.6" r="6" fill="currentColor"/>
+    <circle cx="76.0" cy="160.0" r="6" fill="currentColor"/>
+    <circle cx="138.0" cy="267.4" r="6" fill="currentColor"/>
+    <circle cx="262.0" cy="267.4" r="6" fill="currentColor"/>
+    <circle cx="253.7" cy="129.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="200.0" cy="98.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="146.3" cy="129.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="146.3" cy="191.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="200.0" cy="222.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="253.7" cy="191.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <text x="332.0" y="152.0" font-size="14" fill="currentColor">B1</text>
+    <text x="270.0" y="44.6" font-size="14" fill="currentColor">B2</text>
+    <text x="110.0" y="44.6" font-size="14" fill="currentColor">B3</text>
+    <text x="48.0" y="152.0" font-size="14" fill="currentColor">B4</text>
+    <text x="110.0" y="259.4" font-size="14" fill="currentColor">B5</text>
+    <text x="270.0" y="259.4" font-size="14" fill="currentColor">B6</text>
+    <text x="261.7" y="123.0" font-size="14" fill="currentColor">P1</text>
+    <text x="174.0" y="96.0" font-size="14" fill="currentColor">P2</text>
+    <line x1="200" y1="160" x2="234" y2="160" stroke="currentColor" stroke-width="1.5" marker-end="url(#swArrow)"/>
+    <line x1="200" y1="160" x2="200" y2="126" stroke="currentColor" stroke-width="1.5" marker-end="url(#swArrow)"/>
+    <text x="238" y="165" font-size="14" fill="currentColor">x</text><text x="206" y="134" font-size="14" fill="currentColor">y</text>
+    <text x="380" y="70" font-size="14" fill="currentColor">Seen from above, at the home pose</text>
+    <circle cx="390" cy="100" r="6" fill="currentColor"/><text x="404" y="105" font-size="14" fill="currentColor">base joint B, radius 200 mm</text>
+    <circle cx="390" cy="130" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/><text x="404" y="135" font-size="14" fill="currentColor">platform joint P, radius 100 mm</text>
+    <line x1="382" y1="160" x2="398" y2="160" stroke="var(--sl-color-accent)" stroke-width="2.5"/><text x="404" y="165" font-size="14" fill="currentColor">leg i, from Bi to Pi</text>
+    <text x="380" y="200" font-size="14" fill="currentColor">B1 on the x axis, numbered</text>
+    <text x="380" y="220" font-size="14" fill="currentColor">anticlockwise, every 60°.</text>
+    <text x="380" y="245" font-size="14" fill="currentColor">Pi sits 30° (ψ) further round</text>
+    <text x="380" y="265" font-size="14" fill="currentColor">than Bi, 500 mm higher (h0).</text>
+  </svg>
+  <figcaption style="font-size:0.9rem;text-align:center;margin-top:0.5rem;">The given layout at the home pose.</figcaption>
+</figure>
+
 **What we need to determine:**
-1. **Joint positions** and the leg length at the home pose
-2. **Forward kinematics**: how a program finds the pose from six leg lengths
-3. **Singularity**: whether the six legs control all six motions
-4. **Calibration**: which dimensions of the real machine must be measured
+1. **Joint positions** and the leg length at the home pose, and the six leg lengths at the $+25$ mm shift
+2. **Forward kinematics**: how a program finds the pose from six leg lengths, and when it stops
+3. **Singularity**: whether the six legs control all six motions at the home pose
+4. **Calibration**: which dimensions of the real machine must be measured, and how many poses are needed
 
 **Key Question:** Can this joint layout hold a wafer to $\pm 1\,\mu\text{m}$, and if not, what must change?
 :::
-
-<hr />
-
-**System Parameters:**
-- Application: positioning of 200 mm wafers
-- Required workspace: $\pm 25\ \text{mm}$ of shift, $\pm 15^\circ$ of turn
-- Positioning accuracy: **$\pm 1\,\mu\text{m}$** in position, **$\pm 0.01^\circ$** in orientation
-- Payload: 5 kg (wafer and its holder)
-- Base joints: on a circle of 400 mm diameter, evenly spaced
-- Platform joints: on a circle of 200 mm diameter, evenly spaced
-- Actuator range: **`400 mm to 600 mm`** (200 mm stroke)
-- **`Stiffness requirement`**: more than $100\ \text{N}/\mu\text{m}$ in all directions
-
-<hr />
 
 ### Step 1: Geometric Parameter Design
 
@@ -202,7 +247,7 @@ A machine that inspects silicon wafers must place each wafer to within one micro
 
 1. **Base joints:**
 
-   Six points on a circle of radius $R_b = 200$ mm, one every $60^\circ$. For $i = 1, 2, \ldots, 6$:
+   Six points on a circle of radius $R_b = 200$ mm, one every $60^\circ$. A point at angle $\theta$ on a circle of radius $R$ is $(R\cos\theta,\ R\sin\theta)$, and joint $i$ sits at $\theta = 60^\circ(i-1)$. For $i = 1, 2, \ldots, 6$:
 
    $$\mathbf{B}_i = \begin{bmatrix} R_b \cos(\frac{2\pi(i-1)}{6}) \\ R_b \sin(\frac{2\pi(i-1)}{6}) \\ 0 \end{bmatrix}, \qquad \mathbf{B}_1 = (200,\ 0,\ 0)\ \text{mm}$$ ✅
 
@@ -214,7 +259,7 @@ A machine that inspects silicon wafers must place each wafer to within one micro
 
 3. **Leg length at home:**
 
-   At home the platform is centred over the base at the height $h_0 = 500$ mm, with no tilt. Leg $i$ runs from $\mathbf{B}_i$ to $\mathbf{P}_i$, and its length is the distance between them:
+   At home the platform is centred over the base at the height $h_0 = 500$ mm, with no tilt, so platform joint 1 is at $(R_p\cos\psi,\ R_p\sin\psi,\ h_0)$ and base joint 1 at $(R_b,\ 0,\ 0)$. The length of a leg is the distance between its two joints: the square root of the sum of the squared differences in $x$, $y$ and $z$. Every leg is leg 1 turned by a multiple of $60^\circ$, so all six have this length:
 
    $$L_{i,home} = \sqrt{(R_b - R_p\cos\psi)^2 + (R_p\sin\psi)^2 + h_0^2}$$
 
@@ -249,7 +294,7 @@ A machine that inspects silicon wafers must place each wafer to within one micro
 
    $$f_i(\mathbf{q}) = |R\,\mathbf{P}_i + \mathbf{t} - \mathbf{B}_i|^2 - L_i^2 \quad (\text{mm}^2)$$
 
-   It is zero when the trial pose gives leg $i$ its measured length $L_i$.
+   $\mathbf{t} = (x, y, z)$ is the platform centre and $R$ is the rotation matrix of the three angles, the product of the elementary rotations of this lesson. So $R\,\mathbf{P}_i + \mathbf{t}$ is where platform joint $i$ is, and subtracting $\mathbf{B}_i$ gives leg $i$ as a vector. Its squared length minus $L_i^2$ is zero when the trial pose gives leg $i$ its measured length; squaring avoids a square root.
 
 2. **A table of slopes, the Jacobian:**
 
@@ -284,7 +329,7 @@ A machine that inspects silicon wafers must place each wafer to within one micro
 
 1. **The Jacobian of the platform:**
 
-   Row $i$ of this matrix says how fast leg $i$ changes length when the platform moves:
+   Platform joint $i$ moves with the velocity $\mathbf{v} + \boldsymbol{\omega} \times \mathbf{P}_i$. A leg grows only by the part of that velocity along its own direction $\mathbf{u}_i$, so $\dot L_i = \mathbf{u}_i \cdot (\mathbf{v} + \boldsymbol{\omega} \times \mathbf{P}_i) = \mathbf{u}_i \cdot \mathbf{v} + (\mathbf{P}_i \times \mathbf{u}_i) \cdot \boldsymbol{\omega}$. Written for all six legs, row $i$ of this matrix says how fast leg $i$ changes length when the platform moves:
 
    $$\dot{\mathbf{L}} = J_p \begin{bmatrix} \mathbf{v} \\ \boldsymbol{\omega} \end{bmatrix}, \qquad J_p = \begin{bmatrix} \mathbf{u}_1^T & (\mathbf{P}_1 \times \mathbf{u}_1)^T \\ \vdots & \vdots \\ \mathbf{u}_6^T & (\mathbf{P}_6 \times \mathbf{u}_6)^T \end{bmatrix}$$
 
@@ -335,6 +380,63 @@ A machine that inspects silicon wafers must place each wafer to within one micro
 
 </Steps>
 
+<figure class="not-content" style="margin:1.5rem 0;">
+  <svg viewBox="0 0 640 325" role="img" aria-labelledby="swStewartPaired swStewartPairedd" style="width:100%;max-width:640px;height:auto;display:block;margin:0 auto;color:var(--sl-color-white);">
+    <title id="swStewartPaired">The paired layout beside the evenly spaced one, seen from above</title>
+    <desc id="swStewartPairedd">Left: base joints in three pairs, 10 degrees each side of 0, 120 and 240 degrees, platform joints in pairs halfway between, so the legs zigzag into triangles. Right: the evenly spaced layout of Step 1, where every leg leans the same way.</desc>
+    <defs><marker id="swArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <circle cx="160" cy="160" r="124.0" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>
+    <circle cx="160" cy="160" r="62.0" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>
+    <line x1="282.1" y1="138.5" x2="199.9" y2="112.5" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="117.6" y1="43.5" x2="181.2" y2="101.7" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="80.3" y1="65.0" x2="98.9" y2="149.2" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="80.3" y1="255.0" x2="98.9" y2="170.8" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="117.6" y1="276.5" x2="181.2" y2="218.3" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="282.1" y1="181.5" x2="199.9" y2="207.5" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <circle cx="282.1" cy="181.5" r="6" fill="currentColor"/>
+    <circle cx="282.1" cy="138.5" r="6" fill="currentColor"/>
+    <circle cx="117.6" cy="43.5" r="6" fill="currentColor"/>
+    <circle cx="80.3" cy="65.0" r="6" fill="currentColor"/>
+    <circle cx="80.3" cy="255.0" r="6" fill="currentColor"/>
+    <circle cx="117.6" cy="276.5" r="6" fill="currentColor"/>
+    <circle cx="199.9" cy="112.5" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="181.2" cy="101.7" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="98.9" cy="149.2" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="98.9" cy="170.8" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="181.2" cy="218.3" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="199.9" cy="207.5" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <line x1="160" y1="160" x2="194" y2="160" stroke="currentColor" stroke-width="1.5" marker-end="url(#swArrow)"/>
+    <line x1="160" y1="160" x2="160" y2="126" stroke="currentColor" stroke-width="1.5" marker-end="url(#swArrow)"/>
+    <text x="198" y="165" font-size="14" fill="currentColor">x</text><text x="166" y="134" font-size="14" fill="currentColor">y</text>
+    <circle cx="480" cy="160" r="124.0" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>
+    <circle cx="480" cy="160" r="62.0" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>
+    <line x1="604.0" y1="160.0" x2="533.7" y2="129.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="542.0" y1="52.6" x2="480.0" y2="98.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="418.0" y1="52.6" x2="426.3" y2="129.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="356.0" y1="160.0" x2="426.3" y2="191.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="418.0" y1="267.4" x2="480.0" y2="222.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <line x1="542.0" y1="267.4" x2="533.7" y2="191.0" stroke="var(--sl-color-accent)" stroke-width="2.5"/>
+    <circle cx="604.0" cy="160.0" r="6" fill="currentColor"/>
+    <circle cx="542.0" cy="52.6" r="6" fill="currentColor"/>
+    <circle cx="418.0" cy="52.6" r="6" fill="currentColor"/>
+    <circle cx="356.0" cy="160.0" r="6" fill="currentColor"/>
+    <circle cx="418.0" cy="267.4" r="6" fill="currentColor"/>
+    <circle cx="542.0" cy="267.4" r="6" fill="currentColor"/>
+    <circle cx="533.7" cy="129.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="480.0" cy="98.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="426.3" cy="129.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="426.3" cy="191.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="480.0" cy="222.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="533.7" cy="191.0" r="6" fill="var(--sl-color-bg, #fff)" stroke="currentColor" stroke-width="2"/>
+    <line x1="480" y1="160" x2="514" y2="160" stroke="currentColor" stroke-width="1.5" marker-end="url(#swArrow)"/>
+    <line x1="480" y1="160" x2="480" y2="126" stroke="currentColor" stroke-width="1.5" marker-end="url(#swArrow)"/>
+    <text x="518" y="165" font-size="14" fill="currentColor">x</text><text x="486" y="134" font-size="14" fill="currentColor">y</text>
+    <text x="160" y="310" font-size="14" fill="currentColor" text-anchor="middle">Paired: legs form triangles, κ = 5.5</text>
+    <text x="480" y="310" font-size="14" fill="currentColor" text-anchor="middle">Evenly spaced: singular at home</text>
+  </svg>
+  <figcaption style="font-size:0.9rem;text-align:center;margin-top:0.5rem;">The paired layout (left) braces the platform like a truss. The evenly spaced one (right) is a smaller copy of its base.</figcaption>
+</figure>
+
 </details>
 
 ### Step 4: Calibration Parameter Identification
@@ -366,6 +468,9 @@ A machine that inspects silicon wafers must place each wafer to within one micro
 <InArticleAd />
 
 
+<details>
+<summary>**The results at a glance** (open after you try the four steps)</summary>
+
 <CardGrid>
   <Card title="Kinematic Modeling" icon="approve">
     **Home leg length:** 515.1 mm, inside the actuator range  
@@ -382,6 +487,8 @@ A machine that inspects silicon wafers must place each wafer to within one micro
     **$\pm 1\,\mu\text{m}$ and $100\ \text{N}/\mu\text{m}$:** not possible with the first layout, and not proven here for the second
   </Card>
 </CardGrid>
+
+</details>
 
 ## Advanced Analysis: Multi-Body System Modeling
 
