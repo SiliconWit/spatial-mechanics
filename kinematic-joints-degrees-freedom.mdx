@@ -16,6 +16,7 @@ import BionicText from '../../../../components/BionicText.astro';
 import TailwindWrapper from '../../../../components/TailwindWrapper.jsx';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/starlight/components';
+import LessonAudio from '../../../../components/LessonAudio.astro';
 
 <UniversalContentContributors 
   contributors={frontmatter.contributors}
@@ -24,6 +25,8 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 
 A welding cell is built with fourteen motors, and during the weld only eight of its motions can be commanded freely. A surgical tool has five joints and still cannot roll its jaws. Both faults can be found on paper, before any part is made, by counting. Every joint takes away some of the six ways a rigid body can move, and what remains is the number of motors you need. This lesson shows the joints, gives the counting formula (Grübler's equation), and uses it on a welding cell, a surgical instrument and a fruit gripper that closes twelve joints with one motor. #KinematicJoints #DegreesOfFreedom #GrublerEquation
+
+<LessonAudio src="/media/lesson-audio/spatial-mechanics/kinematic-joints-degrees-freedom-cc31c7d5.mp3" minutes={4} />
 
 ## Learning Objectives
 
